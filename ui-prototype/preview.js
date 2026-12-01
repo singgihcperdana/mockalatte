@@ -1,6 +1,128 @@
 (function () {
     'use strict';
 
+    // ==================== HTTP STATUS CODES (Spring HttpStatus style) ====================
+    const HTTP_STATUS_GROUPS = [
+        {
+            group: '1xx Informational',
+            items: [
+                [100, 'CONTINUE'],
+                [101, 'SWITCHING_PROTOCOLS'],
+                [102, 'PROCESSING'],
+                [103, 'EARLY_HINTS']
+            ]
+        },
+        {
+            group: '2xx Success',
+            items: [
+                [200, 'OK'],
+                [201, 'CREATED'],
+                [202, 'ACCEPTED'],
+                [203, 'NON_AUTHORITATIVE_INFORMATION'],
+                [204, 'NO_CONTENT'],
+                [205, 'RESET_CONTENT'],
+                [206, 'PARTIAL_CONTENT'],
+                [207, 'MULTI_STATUS'],
+                [208, 'ALREADY_REPORTED'],
+                [226, 'IM_USED']
+            ]
+        },
+        {
+            group: '3xx Redirection',
+            items: [
+                [300, 'MULTIPLE_CHOICES'],
+                [301, 'MOVED_PERMANENTLY'],
+                [302, 'FOUND'],
+                [303, 'SEE_OTHER'],
+                [304, 'NOT_MODIFIED'],
+                [307, 'TEMPORARY_REDIRECT'],
+                [308, 'PERMANENT_REDIRECT']
+            ]
+        },
+        {
+            group: '4xx Client Error',
+            items: [
+                [400, 'BAD_REQUEST'],
+                [401, 'UNAUTHORIZED'],
+                [402, 'PAYMENT_REQUIRED'],
+                [403, 'FORBIDDEN'],
+                [404, 'NOT_FOUND'],
+                [405, 'METHOD_NOT_ALLOWED'],
+                [406, 'NOT_ACCEPTABLE'],
+                [407, 'PROXY_AUTHENTICATION_REQUIRED'],
+                [408, 'REQUEST_TIMEOUT'],
+                [409, 'CONFLICT'],
+                [410, 'GONE'],
+                [411, 'LENGTH_REQUIRED'],
+                [412, 'PRECONDITION_FAILED'],
+                [413, 'PAYLOAD_TOO_LARGE'],
+                [414, 'URI_TOO_LONG'],
+                [415, 'UNSUPPORTED_MEDIA_TYPE'],
+                [416, 'REQUESTED_RANGE_NOT_SATISFIABLE'],
+                [417, 'EXPECTATION_FAILED'],
+                [418, 'I_AM_A_TEAPOT'],
+                [422, 'UNPROCESSABLE_ENTITY'],
+                [423, 'LOCKED'],
+                [424, 'FAILED_DEPENDENCY'],
+                [425, 'TOO_EARLY'],
+                [426, 'UPGRADE_REQUIRED'],
+                [428, 'PRECONDITION_REQUIRED'],
+                [429, 'TOO_MANY_REQUESTS'],
+                [431, 'REQUEST_HEADER_FIELDS_TOO_LARGE'],
+                [451, 'UNAVAILABLE_FOR_LEGAL_REASONS']
+            ]
+        },
+        {
+            group: '5xx Server Error',
+            items: [
+                [500, 'INTERNAL_SERVER_ERROR'],
+                [501, 'NOT_IMPLEMENTED'],
+                [502, 'BAD_GATEWAY'],
+                [503, 'SERVICE_UNAVAILABLE'],
+                [504, 'GATEWAY_TIMEOUT'],
+                [505, 'HTTP_VERSION_NOT_SUPPORTED'],
+                [506, 'VARIANT_ALSO_NEGOTIATES'],
+                [507, 'INSUFFICIENT_STORAGE'],
+                [508, 'LOOP_DETECTED'],
+                [509, 'BANDWIDTH_LIMIT_EXCEEDED'],
+                [510, 'NOT_EXTENDED'],
+                [511, 'NETWORK_AUTHENTICATION_REQUIRED']
+            ]
+        }
+    ];
+
+    const HTTP_STATUS_NAME_MAP = new Map(
+        HTTP_STATUS_GROUPS.flatMap(g => g.items)
+    );
+
+    function getHttpStatusName(code) {
+        return HTTP_STATUS_NAME_MAP.get(Number(code)) || '';
+    }
+
+    function populateHttpStatusSelect() {
+        const select = document.getElementById('mockStatusSelect');
+        if (!select) return;
+        select.innerHTML = HTTP_STATUS_GROUPS.map(g => `
+            <optgroup label="${escapeHtml(g.group)}">
+                ${g.items.map(([code, name]) => `<option value="${code}">${escapeHtml(name)} (${code})</option>`).join('')}
+            </optgroup>
+        `).join('');
+    }
+
+    function setMockStatusSelectValue(statusCode) {
+        const select = document.getElementById('mockStatusSelect');
+        if (!select) return;
+        const codeStr = String(parseInt(statusCode || '200', 10) || 200);
+        const exists = [...select.options].some(opt => opt.value === codeStr);
+        if (!exists) {
+            const customOpt = document.createElement('option');
+            customOpt.value = codeStr;
+            customOpt.textContent = `CUSTOM (${codeStr})`;
+            select.appendChild(customOpt);
+        }
+        select.value = codeStr;
+    }
+
     // ==================== SEEDED DEMO DATA ====================
     const db = {
         projects: [
@@ -68,7 +190,6 @@
                 delayMs: 0,
                 enabled: true,
                 mappingJson: JSON.stringify({
-                    id: 'a1b2c3d4-1111-4000-8000-000000000001',
                     name: 'Get Product List',
                     priority: 1,
                     request: { method: 'GET', urlPath: '/api/v1/products' },
@@ -96,7 +217,6 @@
                 delayMs: 120,
                 enabled: true,
                 mappingJson: JSON.stringify({
-                    id: 'a1b2c3d4-1111-4000-8000-000000000002',
                     name: 'Create Product',
                     priority: 1,
                     request: { method: 'POST', urlPath: '/api/v1/products' },
@@ -120,7 +240,6 @@
                 delayMs: 0,
                 enabled: false,
                 mappingJson: JSON.stringify({
-                    id: 'a1b2c3d4-1111-4000-8000-000000000003',
                     name: 'Delete Product (Draft)',
                     priority: 2,
                     request: { method: 'DELETE', urlPathPattern: '/api/v1/products/.*' },
@@ -139,7 +258,6 @@
                 delayMs: 0,
                 enabled: true,
                 mappingJson: JSON.stringify({
-                    id: 'b2c3d4e5-2222-4000-8000-000000000001',
                     name: 'Get Invoice Summary',
                     priority: 1,
                     request: { method: 'GET', urlPathPattern: '/api/v1/invoices/INV-[0-9]+' },
@@ -162,7 +280,6 @@
                 delayMs: 250,
                 enabled: true,
                 mappingJson: JSON.stringify({
-                    id: 'b2c3d4e5-2222-4000-8000-000000000002',
                     name: 'Approve Settlement',
                     priority: 1,
                     request: { method: 'PUT', urlPath: '/api/v1/settlements/approve' },
@@ -185,7 +302,6 @@
                 delayMs: 0,
                 enabled: true,
                 mappingJson: JSON.stringify({
-                    id: 'c3d4e5f6-3333-4000-8000-000000000001',
                     name: 'Send WhatsApp OTP',
                     priority: 1,
                     request: { method: 'POST', urlPath: '/api/v1/notif/whatsapp' },
@@ -255,6 +371,11 @@
         activeProjectId: 1,
         editingStubId: 'a1b2c3d4-1111-4000-8000-000000000001',
         logFilter: 'mock',      // 'all' | 'matched' | 'unmatched' | 'mock'
+        activeEditorTab: 'body', // 'params' | 'body' | 'headers' | 'playground'
+        lastFocusedHeaderValueInput: null,
+        urlInputTouched: false,
+        playgroundDirty: false,
+        currentMappingJson: '',
         editingUserId: null,
         treeSearch: '',
         treeFilter: 'all',
@@ -577,12 +698,14 @@
                 document.getElementById('mockNameInput').value = stub.name;
                 document.getElementById('mockPriorityInput').value = stub.priority;
                 document.getElementById('mockMethodSelect').value = stub.method;
-                document.getElementById('mockMatchTypeSelect').value = stub.urlMatchType;
+                document.getElementById('mockMatchTypeSelect').value =
+                    stub.urlMatchType === 'urlPathPattern' ? 'urlPathPattern' : 'urlPath';
                 document.getElementById('mockUrlInput').value = stub.urlPattern;
-                document.getElementById('mockStatusInput').value = stub.statusCode;
+                setMockStatusSelectValue(stub.statusCode);
                 document.getElementById('mockDelayInput').value = stub.delayMs;
                 document.getElementById('mockEnabledCheckbox').checked = stub.enabled;
-                document.getElementById('mockJsonTextarea').value = stub.mappingJson;
+                renderMappingJsonPreview(stub.mappingJson);
+                syncResponseFieldsFromJsonString(stub.mappingJson);
             } else {
                 document.getElementById('editorHeading').textContent = `New Mock in ${proj.name}`;
                 document.getElementById('createNewMockTopBtn').classList.add('hidden');
@@ -593,10 +716,10 @@
                 document.getElementById('mockMethodSelect').value = 'GET';
                 document.getElementById('mockMatchTypeSelect').value = 'urlPath';
                 document.getElementById('mockUrlInput').value = `/api/v1/${proj.name}/sample`;
-                document.getElementById('mockStatusInput').value = 200;
+                setMockStatusSelectValue(200);
                 document.getElementById('mockDelayInput').value = 0;
                 document.getElementById('mockEnabledCheckbox').checked = true;
-                document.getElementById('mockJsonTextarea').value = JSON.stringify({
+                const defaultJson = JSON.stringify({
                     name: 'New Mock Endpoint',
                     priority: 1,
                     request: { method: 'GET', urlPath: `/api/v1/${proj.name}/sample` },
@@ -606,26 +729,254 @@
                         jsonBody: { ok: true, service: proj.name }
                     }
                 }, null, 2);
+                renderMappingJsonPreview(defaultJson);
+                syncResponseFieldsFromJsonString(defaultJson);
             }
-            setJsonValidUI(true, '');
+            renderEditorSubTabs();
+            state.urlInputTouched = false;
+            const regexTestInput = document.getElementById('regexTestPathInput');
+            if (regexTestInput) regexTestInput.value = '';
+            updateRegexHelperUI();
+            syncPlaygroundDefaults(true);
             document.getElementById('mockFormError').classList.add('hidden');
         } finally {
             state.syncLock = false;
         }
     }
 
-    function setJsonValidUI(isValid, errMsg) {
-        const badge = document.getElementById('jsonStatusBadge');
-        const err = document.getElementById('jsonSyntaxError');
-        if (isValid) {
-            badge.textContent = 'JSON Valid';
-            badge.className = 'sem-badge badge-ok';
-            err.classList.add('hidden');
-        } else {
-            badge.textContent = 'Invalid JSON';
+    function renderEditorSubTabs() {
+        document.querySelectorAll('[data-editor-tab]').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.editorTab === state.activeEditorTab);
+        });
+        document.getElementById('editorParamsPane').classList.toggle('hidden', state.activeEditorTab !== 'params');
+        document.getElementById('editorBodyPane').classList.toggle('hidden', state.activeEditorTab !== 'body');
+        document.getElementById('editorHeadersPane').classList.toggle('hidden', state.activeEditorTab !== 'headers');
+        document.getElementById('editorPlaygroundPane').classList.toggle('hidden', state.activeEditorTab !== 'playground');
+    }
+
+    function renderQueryParamsRows(queryParamsObj) {
+        const list = document.getElementById('queryParamsList');
+        const entries = queryParamsObj && typeof queryParamsObj === 'object' ? Object.entries(queryParamsObj) : [];
+        document.getElementById('queryParamsCountChip').textContent = String(entries.length);
+
+        if (entries.length === 0) {
+            list.innerHTML = `<div class="small text-muted py-2">No query parameters. Click <strong>+ Add Param</strong> to match query strings.</div>`;
+            return;
+        }
+
+        const supportedOps = ['equalTo', 'contains', 'matches', 'doesNotMatch', 'absent'];
+        list.innerHTML = entries.map(([key, spec]) => {
+            let op = 'equalTo';
+            let val = '';
+            if (spec && typeof spec === 'object') {
+                const foundOp = supportedOps.find(candidate => spec[candidate] !== undefined);
+                if (foundOp) {
+                    op = foundOp;
+                    val = foundOp === 'absent' ? '' : String(spec[foundOp] ?? '');
+                }
+            }
+            return createQueryParamRowHtml(key, op, val);
+        }).join('');
+    }
+
+    function getQueryParamValPlaceholder(op) {
+        if (op === 'absent') return '(must be absent)';
+        if (op === 'matches' || op === 'doesNotMatch') return 'regex e.g. ^[0-9]+$';
+        return 'value';
+    }
+
+    function createQueryParamRowHtml(key = '', op = 'equalTo', value = '') {
+        const isAbsent = op === 'absent';
+        return `
+            <div class="row g-2 align-items-center query-param-row">
+                <div class="col-sm-4">
+                    <input type="text" class="form-control form-control-sm mono qp-key" placeholder="paramName" value="${escapeHtml(key)}">
+                </div>
+                <div class="col-sm-3">
+                    <select class="form-select form-select-sm qp-op">
+                        <option value="equalTo"${op === 'equalTo' ? ' selected' : ''}>equalTo</option>
+                        <option value="contains"${op === 'contains' ? ' selected' : ''}>contains</option>
+                        <option value="matches"${op === 'matches' ? ' selected' : ''}>matches (regex)</option>
+                        <option value="doesNotMatch"${op === 'doesNotMatch' ? ' selected' : ''}>doesNotMatch</option>
+                        <option value="absent"${isAbsent ? ' selected' : ''}>absent</option>
+                    </select>
+                </div>
+                <div class="col-sm-4">
+                    <input type="text" class="form-control form-control-sm mono qp-val" placeholder="${getQueryParamValPlaceholder(op)}" value="${escapeHtml(isAbsent ? '' : value)}"${isAbsent ? ' disabled' : ''}>
+                </div>
+                <div class="col-sm-1 text-end">
+                    <button type="button" class="btn btn-outline-danger btn-sm py-1 px-2 remove-qp-btn" title="Remove param">&times;</button>
+                </div>
+            </div>
+        `;
+    }
+
+    function updateRegexHelperUI() {
+        const matchType = document.getElementById('mockMatchTypeSelect').value;
+        const isRegex = matchType === 'urlPathPattern';
+        const urlInput = document.getElementById('mockUrlInput');
+        const box = document.getElementById('regexHelperBox');
+        if (!box) return;
+
+        box.classList.toggle('hidden', !isRegex);
+        urlInput.placeholder = isRegex ? '/api/v1/products/[0-9]+' : '/api/v1/products';
+        if (!isRegex) return;
+
+        const testInput = document.getElementById('regexTestPathInput');
+        const badge = document.getElementById('regexTestBadge');
+        const pattern = urlInput.value.trim();
+        const sample = testInput.value;
+
+        if (!pattern) {
+            badge.textContent = 'Enter a pattern above';
+            badge.className = 'sem-badge badge-muted';
+            return;
+        }
+        try {
+            const re = new RegExp(`^(?:${pattern})$`);
+            if (!sample) {
+                badge.textContent = 'Type a sample path';
+                badge.className = 'sem-badge badge-muted';
+            } else if (re.test(sample)) {
+                badge.textContent = 'Match';
+                badge.className = 'sem-badge badge-ok';
+            } else {
+                badge.textContent = 'No match';
+                badge.className = 'sem-badge badge-error';
+            }
+        } catch (_) {
+            badge.textContent = 'Invalid regex';
             badge.className = 'sem-badge badge-error';
-            err.textContent = errMsg;
-            err.classList.remove('hidden');
+        }
+    }
+
+    function collectQueryParams() {
+        const rows = document.querySelectorAll('#queryParamsList .query-param-row');
+        const params = {};
+        let count = 0;
+        rows.forEach(row => {
+            const key = row.querySelector('.qp-key').value.trim();
+            const op = row.querySelector('.qp-op').value;
+            const val = row.querySelector('.qp-val').value;
+            if (key) {
+                params[key] = op === 'absent' ? { absent: true } : { [op]: val };
+                count++;
+            }
+        });
+        document.getElementById('queryParamsCountChip').textContent = String(count);
+        return params;
+    }
+
+    function renderResponseHeadersRows(headersObj) {
+        const list = document.getElementById('responseHeadersList');
+        const entries = headersObj && typeof headersObj === 'object' ? Object.entries(headersObj) : [];
+        document.getElementById('respHeadersCountChip').textContent = String(entries.length);
+        state.lastFocusedHeaderValueInput = null;
+
+        if (entries.length === 0) {
+            list.innerHTML = `<div class="small text-muted py-2">No response headers. Click <strong>+ Add Header</strong> to add one.</div>`;
+            return;
+        }
+
+        list.innerHTML = entries.map(([key, val]) => createHeaderRowHtml(key, val)).join('');
+    }
+
+    function createHeaderRowHtml(key = '', value = '') {
+        return `
+            <div class="row g-2 align-items-center resp-header-row">
+                <div class="col-sm-4">
+                    <input type="text" class="form-control form-control-sm mono resp-header-key" placeholder="Header-Name" value="${escapeHtml(key)}">
+                </div>
+                <div class="col-sm-7">
+                    <input type="text" class="form-control form-control-sm mono resp-header-val" placeholder="Value or {{randomValue type='UUID'}}" value="${escapeHtml(value)}">
+                </div>
+                <div class="col-sm-1 text-end">
+                    <button type="button" class="btn btn-outline-danger btn-sm py-1 px-2 remove-header-btn" title="Remove header">&times;</button>
+                </div>
+            </div>
+        `;
+    }
+
+    function collectResponseHeaders() {
+        const rows = document.querySelectorAll('#responseHeadersList .resp-header-row');
+        const headers = {};
+        let count = 0;
+        rows.forEach(row => {
+            const key = row.querySelector('.resp-header-key').value.trim();
+            const val = row.querySelector('.resp-header-val').value;
+            if (key) {
+                headers[key] = val;
+                count++;
+            }
+        });
+        document.getElementById('respHeadersCountChip').textContent = String(count);
+        return headers;
+    }
+
+    function updateBodyModeBadge(rawBody) {
+        const badge = document.getElementById('bodyModeBadge');
+        const trimmed = (rawBody || '').trim();
+        if (!trimmed) {
+            badge.textContent = 'Empty';
+            badge.className = 'sem-badge badge-muted';
+        } else if (trimmed.includes('{{')) {
+            badge.textContent = 'Dynamic Template';
+            badge.className = 'sem-badge badge-warn';
+        } else {
+            try {
+                JSON.parse(trimmed);
+                badge.textContent = 'Static JSON';
+                badge.className = 'sem-badge badge-ok';
+            } catch (_) {
+                badge.textContent = 'Plain Text';
+                badge.className = 'sem-badge badge-muted';
+            }
+        }
+    }
+
+    function syncResponseFieldsFromJsonString(jsonStr) {
+        try {
+            const obj = JSON.parse(jsonStr);
+            const req = (obj && obj.request && typeof obj.request === 'object') ? obj.request : {};
+            renderQueryParamsRows(req.queryParameters || {});
+            const resp = (obj && obj.response && typeof obj.response === 'object') ? obj.response : {};
+            renderResponseHeadersRows(resp.headers || {});
+            let bodyText = '';
+            if (resp.jsonBody !== undefined) {
+                bodyText = JSON.stringify(resp.jsonBody, null, 2);
+            } else if (typeof resp.body === 'string') {
+                if (!resp.body.includes('{{')) {
+                    try {
+                        bodyText = JSON.stringify(JSON.parse(resp.body), null, 2);
+                    } catch (_) {
+                        bodyText = resp.body;
+                    }
+                } else {
+                    bodyText = resp.body;
+                }
+            }
+            document.getElementById('mockResponseBodyTextarea').value = bodyText;
+            updateBodyModeBadge(bodyText);
+        } catch (_) {
+            // ignore if invalid JSON
+        }
+    }
+
+    function renderMappingJsonPreview(jsonStr) {
+        let formatted = jsonStr || '{}';
+        try {
+            const parsed = JSON.parse(formatted);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                delete parsed.id;
+            }
+            formatted = JSON.stringify(parsed, null, 2);
+        } catch (_) {
+            // keep original string if already formatted
+        }
+        state.currentMappingJson = formatted;
+        const previewEl = document.getElementById('mockMappingJsonPreview');
+        if (previewEl) {
+            previewEl.innerHTML = highlightJson(formatted);
         }
     }
 
@@ -633,14 +984,12 @@
         if (state.syncLock) return;
         state.syncLock = true;
         try {
-            const textarea = document.getElementById('mockJsonTextarea');
-            let obj;
+            let obj = {};
             try {
-                obj = JSON.parse(textarea.value);
-                if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('Must be a JSON object');
+                const parsed = JSON.parse(state.currentMappingJson || '{}');
+                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) obj = parsed;
             } catch (_) {
-                setJsonValidUI(false, 'Fix JSON syntax before syncing.');
-                return;
+                obj = {};
             }
 
             obj.name = document.getElementById('mockNameInput').value.trim();
@@ -652,63 +1001,399 @@
             delete obj.request.url;
             obj.request[document.getElementById('mockMatchTypeSelect').value] = document.getElementById('mockUrlInput').value;
 
+            const queryParams = collectQueryParams();
+            if (Object.keys(queryParams).length > 0) {
+                obj.request.queryParameters = queryParams;
+            } else {
+                delete obj.request.queryParameters;
+            }
+
             obj.response = obj.response && typeof obj.response === 'object' ? obj.response : {};
-            obj.response.status = parseInt(document.getElementById('mockStatusInput').value || '200', 10) || 200;
+            obj.response.status = parseInt(document.getElementById('mockStatusSelect').value || '200', 10) || 200;
             const delay = Math.max(0, parseInt(document.getElementById('mockDelayInput').value || '0', 10) || 0);
             if (delay > 0) obj.response.fixedDelayMilliseconds = delay;
             else delete obj.response.fixedDelayMilliseconds;
 
-            textarea.value = JSON.stringify(obj, null, 2);
-            setJsonValidUI(true, '');
+            // Sync Response Headers
+            const headers = collectResponseHeaders();
+            if (Object.keys(headers).length > 0) {
+                obj.response.headers = headers;
+            } else {
+                delete obj.response.headers;
+            }
+
+            // Sync Response Body (jsonBody for static JSON, body + response-template for dynamic/text)
+            const rawBody = document.getElementById('mockResponseBodyTextarea').value;
+            updateBodyModeBadge(rawBody);
+            const trimmedBody = rawBody.trim();
+            delete obj.response.jsonBody;
+            delete obj.response.body;
+
+            const hasHeaderTemplate = Object.values(headers).some(v => String(v).includes('{{'));
+            const hasBodyTemplate = rawBody.includes('{{');
+
+            if (trimmedBody) {
+                if (hasBodyTemplate) {
+                    obj.response.body = rawBody;
+                } else {
+                    try {
+                        obj.response.jsonBody = JSON.parse(trimmedBody);
+                    } catch (_) {
+                        obj.response.body = rawBody;
+                    }
+                }
+            }
+
+            if (hasHeaderTemplate || hasBodyTemplate) {
+                const transformers = Array.isArray(obj.response.transformers) ? [...obj.response.transformers] : [];
+                if (!transformers.includes('response-template')) {
+                    transformers.push('response-template');
+                }
+                obj.response.transformers = transformers;
+            } else if (Array.isArray(obj.response.transformers)) {
+                const filtered = obj.response.transformers.filter(t => t !== 'response-template');
+                if (filtered.length > 0) obj.response.transformers = filtered;
+                else delete obj.response.transformers;
+            }
+
+            renderMappingJsonPreview(JSON.stringify(obj, null, 2));
+            if (state.activeEditorTab === 'playground' && !state.playgroundDirty) {
+                syncPlaygroundDefaults(false);
+            }
         } finally {
             state.syncLock = false;
         }
     }
 
-    function syncJsonToForm() {
-        if (state.syncLock) return;
-        state.syncLock = true;
-        try {
-            const raw = document.getElementById('mockJsonTextarea').value;
-            let obj;
-            try {
-                obj = JSON.parse(raw);
-                if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
-                    throw new Error('Mapping JSON must be a JSON object');
-                }
-            } catch (err) {
-                setJsonValidUI(false, 'JSON Syntax Error: ' + err.message);
-                return;
-            }
-            setJsonValidUI(true, '');
-
-            if (typeof obj.name === 'string') document.getElementById('mockNameInput').value = obj.name;
-            if (typeof obj.priority === 'number') document.getElementById('mockPriorityInput').value = obj.priority;
-            if (obj.request && typeof obj.request === 'object') {
-                if (typeof obj.request.method === 'string') {
-                    document.getElementById('mockMethodSelect').value = obj.request.method.toUpperCase();
-                }
-                if (typeof obj.request.urlPath === 'string') {
-                    document.getElementById('mockMatchTypeSelect').value = 'urlPath';
-                    document.getElementById('mockUrlInput').value = obj.request.urlPath;
-                } else if (typeof obj.request.urlPathPattern === 'string') {
-                    document.getElementById('mockMatchTypeSelect').value = 'urlPathPattern';
-                    document.getElementById('mockUrlInput').value = obj.request.urlPathPattern;
-                } else if (typeof obj.request.url === 'string') {
-                    document.getElementById('mockMatchTypeSelect').value = 'url';
-                    document.getElementById('mockUrlInput').value = obj.request.url;
-                }
-            }
-            if (obj.response && typeof obj.response === 'object') {
-                if (typeof obj.response.status === 'number') {
-                    document.getElementById('mockStatusInput').value = obj.response.status;
-                }
-                document.getElementById('mockDelayInput').value =
-                    typeof obj.response.fixedDelayMilliseconds === 'number' ? obj.response.fixedDelayMilliseconds : 0;
-            }
-        } finally {
-            state.syncLock = false;
+    function buildPlaygroundSampleUrl() {
+        const matchType = document.getElementById('mockMatchTypeSelect').value;
+        let path = (document.getElementById('mockUrlInput').value || '/').trim() || '/';
+        if (matchType === 'urlPathPattern') {
+            path = path
+                .replace(/^\^/, '')
+                .replace(/\$$/, '')
+                .replace(/\[0-9a-fA-F-\]\{36\}/g, '550e8400-e29b-41d4-a716-446655440000')
+                .replace(/\[0-9\]\+|\\d\+/g, '123')
+                .replace(/\[\^\/\]\+/g, 'sample')
+                .replace(/\.\*/g, 'test')
+                .replace(/\.\+/g, 'sample');
         }
+        if (!path.startsWith('/')) path = '/' + path;
+
+        const qParams = collectQueryParams();
+        const pairs = [];
+        Object.entries(qParams).forEach(([k, spec]) => {
+            if (!spec || spec.absent) return;
+            let sampleVal = '';
+            if (spec.equalTo !== undefined) sampleVal = String(spec.equalTo);
+            else if (spec.contains !== undefined) sampleVal = String(spec.contains);
+            else if (spec.matches !== undefined) {
+                const rawPat = String(spec.matches).replace(/^\^|\$$/g, '');
+                sampleVal = rawPat === '[0-9]+' || rawPat === '\\d+' ? '123' : (rawPat || 'sample');
+            } else if (spec.doesNotMatch !== undefined) {
+                sampleVal = 'other';
+            }
+            pairs.push(`${encodeURIComponent(k)}=${encodeURIComponent(sampleVal)}`);
+        });
+        return pairs.length > 0 ? `${path}?${pairs.join('&')}` : path;
+    }
+
+    function syncPlaygroundDefaults(resetResult = true) {
+        const proj = getProjectById(state.activeProjectId);
+        const baseEl = document.getElementById('playgroundBaseUrl');
+        const methodEl = document.getElementById('playgroundMethodSelect');
+        const urlEl = document.getElementById('playgroundUrlInput');
+        if (!baseEl || !methodEl || !urlEl) return;
+
+        baseEl.textContent = `http://localhost:${proj ? proj.port : 8080}`;
+        const mockMethod = document.getElementById('mockMethodSelect').value;
+        methodEl.value = mockMethod === 'ANY' ? 'GET' : mockMethod;
+        urlEl.value = buildPlaygroundSampleUrl();
+        state.playgroundDirty = false;
+        updatePlaygroundCurl();
+
+        if (resetResult) {
+            document.getElementById('playgroundResultBox').innerHTML =
+                `<div class="small text-muted">Click <strong>Send Request</strong> to test the generated Mapping JSON (method, path/regex, query params, delay, and dynamic response templates).</div>`;
+        }
+    }
+
+    function updatePlaygroundCurl() {
+        const method = document.getElementById('playgroundMethodSelect').value;
+        const base = document.getElementById('playgroundBaseUrl').textContent;
+        let path = (document.getElementById('playgroundUrlInput').value || '/').trim() || '/';
+        if (!path.startsWith('/')) path = '/' + path;
+        document.getElementById('playgroundCurlPreview').textContent = `curl -i -X ${method} "${base}${path}"`;
+    }
+
+    function formatDateWithPattern(dateObj, pattern) {
+        const pad = n => String(n).padStart(2, '0');
+        const map = {
+            yyyy: String(dateObj.getFullYear()),
+            MM: pad(dateObj.getMonth() + 1),
+            dd: pad(dateObj.getDate()),
+            HH: pad(dateObj.getHours()),
+            mm: pad(dateObj.getMinutes()),
+            ss: pad(dateObj.getSeconds())
+        };
+        return (pattern || 'yyyy-MM-dd HH:mm:ss').replace(/yyyy|MM|dd|HH|mm|ss/g, m => map[m]);
+    }
+
+    function parseHandlebarsArgs(argStr) {
+        const args = {};
+        const regex = /([a-zA-Z0-9_]+)\s*=\s*(?:'([^']*)'|"([^"]*)"|([^\s}]+))/g;
+        let m;
+        while ((m = regex.exec(argStr)) !== null) {
+            args[m[1]] = m[2] ?? m[3] ?? m[4] ?? '';
+        }
+        return args;
+    }
+
+    function evaluateWireMockTemplate(rawText) {
+        if (typeof rawText !== 'string' || !rawText.includes('{{')) return rawText;
+        return rawText.replace(/\{\{\s*([a-zA-Z0-9_]+)([^}]*)\}\}/g, (full, fn, argStr) => {
+            const args = parseHandlebarsArgs(argStr || '');
+            if (fn === 'randomValue') {
+                if ((args.type || '').toUpperCase() === 'UUID') return generateUuid();
+                const len = Math.max(1, parseInt(args.length || '8', 10) || 8);
+                const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+                let out = '';
+                for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+                return out;
+            }
+            if (fn === 'randomString') {
+                const min = Math.max(1, parseInt(args.min || '5', 10) || 5);
+                const max = Math.max(min, parseInt(args.max || String(min), 10) || min);
+                const len = min + Math.floor(Math.random() * (max - min + 1));
+                const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+                let out = '';
+                for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+                return out;
+            }
+            if (fn === 'randomInt') {
+                const lower = parseInt(args.lower ?? '0', 10);
+                const upper = parseInt(args.upper ?? '100', 10);
+                const lo = Number.isNaN(lower) ? 0 : lower;
+                const hi = Number.isNaN(upper) || upper < lo ? lo : upper;
+                return String(lo + Math.floor(Math.random() * (hi - lo + 1)));
+            }
+            if (fn === 'randomDate') {
+                const minMs = Date.parse((args.min || '2026-01-01 00:00:00').replace(' ', 'T'));
+                const maxMs = Date.parse((args.max || '2026-12-31 23:59:59').replace(' ', 'T'));
+                const lo = Number.isNaN(minMs) ? Date.now() - 86400000 * 30 : minMs;
+                const hi = Number.isNaN(maxMs) || maxMs < lo ? lo : maxMs;
+                const rnd = new Date(lo + Math.random() * (hi - lo));
+                return formatDateWithPattern(rnd, args.format || 'yyyy-MM-dd HH:mm:ss');
+            }
+            if (fn === 'randomTime') {
+                const toSec = (str, fallback) => {
+                    const parts = String(str || '').split(':').map(n => parseInt(n, 10));
+                    if (parts.length >= 2 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1])) {
+                        return (parts[0] * 3600) + (parts[1] * 60) + (Number.isNaN(parts[2]) ? 0 : parts[2]);
+                    }
+                    return fallback;
+                };
+                const lo = toSec(args.min, 8 * 3600);
+                const hi = Math.max(lo, toSec(args.max, 17 * 3600));
+                const sec = lo + Math.floor(Math.random() * (hi - lo + 1));
+                const d = new Date(2026, 0, 1, Math.floor(sec / 3600) % 24, Math.floor((sec % 3600) / 60), sec % 60);
+                return formatDateWithPattern(d, args.format || 'HH:mm:ss');
+            }
+            if (fn === 'now') {
+                return formatDateWithPattern(new Date(), args.format || 'yyyy-MM-dd HH:mm:ss');
+            }
+            return full;
+        });
+    }
+
+    function executePlaygroundTest() {
+        syncFormToJson();
+        const proj = getProjectById(state.activeProjectId);
+        if (!proj) return;
+
+        let mapping;
+        try {
+            mapping = JSON.parse(state.currentMappingJson || '{}');
+        } catch (_) {
+            showToast('Invalid Mapping JSON state', true);
+            return;
+        }
+
+        const sendBtn = document.getElementById('playgroundSendBtn');
+        const resultBox = document.getElementById('playgroundResultBox');
+        const reqMethod = document.getElementById('playgroundMethodSelect').value;
+        let fullInput = (document.getElementById('playgroundUrlInput').value || '/').trim() || '/';
+        if (!fullInput.startsWith('/')) fullInput = '/' + fullInput;
+
+        const qIdx = fullInput.indexOf('?');
+        const reqPath = qIdx >= 0 ? fullInput.slice(0, qIdx) : fullInput;
+        const searchParams = new URLSearchParams(qIdx >= 0 ? fullInput.slice(qIdx + 1) : '');
+
+        const isEnabled = document.getElementById('mockEnabledCheckbox').checked;
+        const reqSpec = mapping.request || {};
+        const respSpec = mapping.response || {};
+        const expectedMethod = (reqSpec.method || 'GET').toUpperCase();
+
+        let matched = true;
+        let reason = 'Matched current Mapping JSON';
+
+        if (!isEnabled) {
+            matched = false;
+            reason = 'Mock is currently Inactive (enable Active checkbox to match).';
+        } else if (expectedMethod !== 'ANY' && expectedMethod !== reqMethod) {
+            matched = false;
+            reason = `Method mismatch: Mapping expects ${expectedMethod}, received ${reqMethod}.`;
+        } else if (typeof reqSpec.urlPathPattern === 'string') {
+            try {
+                const re = new RegExp(`^(?:${reqSpec.urlPathPattern})$`);
+                if (!re.test(reqPath)) {
+                    matched = false;
+                    reason = `Path "${reqPath}" did not match regex "${reqSpec.urlPathPattern}".`;
+                }
+            } catch (_) {
+                matched = false;
+                reason = `Invalid regex pattern "${reqSpec.urlPathPattern}".`;
+            }
+        } else if (typeof reqSpec.urlPath === 'string' && reqPath !== reqSpec.urlPath) {
+            matched = false;
+            reason = `Path mismatch: expected "${reqSpec.urlPath}", received "${reqPath}".`;
+        }
+
+        if (matched && reqSpec.queryParameters && typeof reqSpec.queryParameters === 'object') {
+            for (const [key, rule] of Object.entries(reqSpec.queryParameters)) {
+                const hasKey = searchParams.has(key);
+                const actualVal = searchParams.get(key);
+                if (rule.absent) {
+                    if (hasKey) {
+                        matched = false;
+                        reason = `Query param "${key}" must be absent.`;
+                        break;
+                    }
+                } else if (rule.equalTo !== undefined) {
+                    if (!hasKey || actualVal !== String(rule.equalTo)) {
+                        matched = false;
+                        reason = `Query param "${key}" expected equalTo "${rule.equalTo}", got ${hasKey ? `"${actualVal}"` : '(missing)'}.`;
+                        break;
+                    }
+                } else if (rule.contains !== undefined) {
+                    if (!hasKey || !actualVal.includes(String(rule.contains))) {
+                        matched = false;
+                        reason = `Query param "${key}" expected to contain "${rule.contains}".`;
+                        break;
+                    }
+                } else if (rule.matches !== undefined) {
+                    try {
+                        const qRe = new RegExp(`^(?:${rule.matches})$`);
+                        if (!hasKey || !qRe.test(actualVal)) {
+                            matched = false;
+                            reason = `Query param "${key}" failed regex "${rule.matches}".`;
+                            break;
+                        }
+                    } catch (_) {
+                        matched = false;
+                        reason = `Invalid regex in query param "${key}".`;
+                        break;
+                    }
+                } else if (rule.doesNotMatch !== undefined) {
+                    try {
+                        const qRe = new RegExp(`^(?:${rule.doesNotMatch})$`);
+                        if (hasKey && qRe.test(actualVal)) {
+                            matched = false;
+                            reason = `Query param "${key}" must not match regex "${rule.doesNotMatch}".`;
+                            break;
+                        }
+                    } catch (_) {
+                        matched = false;
+                        reason = `Invalid regex in query param "${key}".`;
+                        break;
+                    }
+                }
+            }
+        }
+
+        const configuredDelay = matched ? Math.max(0, parseInt(respSpec.fixedDelayMilliseconds || 0, 10) || 0) : 0;
+        const waitMs = Math.min(configuredDelay, 1500);
+
+        sendBtn.disabled = true;
+        sendBtn.textContent = 'Sending...';
+
+        setTimeout(() => {
+            sendBtn.disabled = false;
+            sendBtn.textContent = 'Send Request';
+
+            let statusCode = 404;
+            let evalHeaders = { 'Content-Type': 'text/plain' };
+            let evalBody = 'Request was not matched.';
+
+            if (matched) {
+                statusCode = respSpec.status || 200;
+                evalHeaders = {};
+                if (respSpec.headers && typeof respSpec.headers === 'object') {
+                    Object.entries(respSpec.headers).forEach(([hk, hv]) => {
+                        evalHeaders[hk] = evaluateWireMockTemplate(String(hv));
+                    });
+                }
+                if (respSpec.jsonBody !== undefined) {
+                    evalBody = JSON.stringify(respSpec.jsonBody, null, 2);
+                } else if (typeof respSpec.body === 'string') {
+                    evalBody = evaluateWireMockTemplate(respSpec.body);
+                } else {
+                    evalBody = '';
+                }
+            }
+
+            const statusBadgeClass = !matched ? 'badge-error' : (statusCode >= 500 ? 'badge-error' : (statusCode >= 400 ? 'badge-warn' : 'badge-ok'));
+            const statusName = getHttpStatusName(statusCode);
+            const statusLabel = statusName ? `${statusName} (${statusCode})` : `HTTP ${statusCode}`;
+            const headersJson = Object.keys(evalHeaders).length > 0 ? JSON.stringify(evalHeaders, null, 2) : '';
+            const latencyDisplay = configuredDelay > 0 ? `${configuredDelay + 3} ms (simulated delay: ${configuredDelay} ms)` : '4 ms';
+
+            resultBox.innerHTML = `
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 pb-2 border-bottom">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="sem-badge ${statusBadgeClass}">${escapeHtml(statusLabel)}</span>
+                        <span class="small ${matched ? 'text-success fw-medium' : 'text-danger fw-medium'}">${escapeHtml(reason)}</span>
+                    </div>
+                    <span class="small text-secondary mono">${escapeHtml(latencyDisplay)}</span>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-5">
+                        <div class="log-detail-label">Response Headers</div>
+                        ${renderCodeBox(headersJson ? { text: headersJson, isJson: true, isEmpty: false } : { text: '(empty)', isJson: false, isEmpty: true })}
+                    </div>
+                    <div class="col-md-7">
+                        <div class="log-detail-label">Response Body</div>
+                        ${renderCodeBox(formatBodyForViewer(evalBody))}
+                    </div>
+                </div>
+            `;
+
+            if (!db.logs[proj.id]) db.logs[proj.id] = [];
+            db.logs[proj.id].unshift({
+                id: 'pg-' + Date.now(),
+                time: new Date().toISOString(),
+                method: reqMethod,
+                url: fullInput,
+                matched,
+                matchedStubId: matched ? (state.editingStubId || null) : null,
+                status: statusCode,
+                latencyMs: configuredDelay > 0 ? configuredDelay + 3 : 4,
+                requestHeaders: { Host: `localhost:${proj.port}`, 'User-Agent': 'Mockalatte-Playground' },
+                requestBody: '',
+                responseHeaders: evalHeaders,
+                responseBody: evalBody
+            });
+            renderRequestLogs();
+        }, waitMs);
+    }
+
+    function insertAtCursor(el, snippet) {
+        const start = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
+        const end = typeof el.selectionEnd === 'number' ? el.selectionEnd : el.value.length;
+        el.value = el.value.slice(0, start) + snippet + el.value.slice(end);
+        const nextPos = start + snippet.length;
+        el.focus();
+        el.setSelectionRange(nextPos, nextPos);
     }
 
     function formatBodyForViewer(raw) {
@@ -1234,7 +1919,7 @@
             'mockMethodSelect',
             'mockMatchTypeSelect',
             'mockUrlInput',
-            'mockStatusInput',
+            'mockStatusSelect',
             'mockDelayInput'
         ].forEach(id => {
             const elem = document.getElementById(id);
@@ -1242,16 +1927,230 @@
             elem.addEventListener('change', syncFormToJson);
         });
 
-        document.getElementById('mockJsonTextarea').addEventListener('input', syncJsonToForm);
+        document.getElementById('mockResponseBodyTextarea').addEventListener('input', syncFormToJson);
 
-        document.getElementById('formatJsonBtn').addEventListener('click', () => {
-            const textarea = document.getElementById('mockJsonTextarea');
+        const mockUrlInput = document.getElementById('mockUrlInput');
+        ['focus', 'click', 'keyup', 'input'].forEach(evt => {
+            mockUrlInput.addEventListener(evt, () => {
+                state.urlInputTouched = true;
+            });
+        });
+        mockUrlInput.addEventListener('input', updateRegexHelperUI);
+        document.getElementById('mockMatchTypeSelect').addEventListener('change', updateRegexHelperUI);
+        document.getElementById('regexTestPathInput').addEventListener('input', updateRegexHelperUI);
+
+        document.querySelectorAll('.regex-chip-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const snippet = btn.dataset.regex;
+                if (!state.urlInputTouched) {
+                    const end = mockUrlInput.value.length;
+                    mockUrlInput.selectionStart = end;
+                    mockUrlInput.selectionEnd = end;
+                    state.urlInputTouched = true;
+                }
+                insertAtCursor(mockUrlInput, snippet);
+                updateRegexHelperUI();
+                syncFormToJson();
+            });
+        });
+
+        document.querySelectorAll('[data-editor-tab]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.activeEditorTab = btn.dataset.editorTab;
+                if (state.activeEditorTab === 'playground' && !state.playgroundDirty) {
+                    syncPlaygroundDefaults(false);
+                }
+                renderEditorSubTabs();
+            });
+        });
+
+        document.getElementById('playgroundMethodSelect').addEventListener('change', () => {
+            state.playgroundDirty = true;
+            updatePlaygroundCurl();
+        });
+        document.getElementById('playgroundUrlInput').addEventListener('input', () => {
+            state.playgroundDirty = true;
+            updatePlaygroundCurl();
+        });
+        document.getElementById('playgroundResetBtn').addEventListener('click', () => {
+            syncPlaygroundDefaults(true);
+            showToast('Playground reset from mock config');
+        });
+        document.getElementById('playgroundSendBtn').addEventListener('click', executePlaygroundTest);
+
+        document.getElementById('copyPlaygroundCurlBtn').addEventListener('click', () => {
+            const btn = document.getElementById('copyPlaygroundCurlBtn');
+            const curlText = document.getElementById('playgroundCurlPreview').textContent;
+            copyTextToClipboard(curlText)
+                .then(() => {
+                    btn.textContent = 'Copied!';
+                    showToast('cURL command copied');
+                    setTimeout(() => { btn.textContent = 'Copy cURL'; }, 1500);
+                })
+                .catch(() => {
+                    showToast('Unable to copy cURL', true);
+                });
+        });
+
+        document.getElementById('playgroundResultBox').addEventListener('click', (e) => {
+            const copyBtn = e.target.closest('.code-copy-btn');
+            if (!copyBtn) return;
+            const codeEl = copyBtn.parentElement.querySelector('.code-viewer');
+            if (!codeEl) return;
+            copyTextToClipboard(codeEl.textContent)
+                .then(() => {
+                    copyBtn.textContent = 'Copied!';
+                    copyBtn.classList.add('copied');
+                    showToast('Copied to clipboard');
+                    setTimeout(() => {
+                        copyBtn.textContent = 'Copy';
+                        copyBtn.classList.remove('copied');
+                    }, 1500);
+                })
+                .catch(() => {
+                    showToast('Unable to copy to clipboard', true);
+                });
+        });
+
+        document.getElementById('formatBodyJsonBtn').addEventListener('click', () => {
+            const bodyTextarea = document.getElementById('mockResponseBodyTextarea');
+            const raw = bodyTextarea.value.trim();
+            if (!raw) return;
             try {
-                textarea.value = JSON.stringify(JSON.parse(textarea.value), null, 2);
-                syncJsonToForm();
-            } catch (err) {
-                setJsonValidUI(false, 'Unable to format JSON: ' + err.message);
+                bodyTextarea.value = JSON.stringify(JSON.parse(raw), null, 2);
+                syncFormToJson();
+            } catch (_) {
+                showToast('Body contains dynamic template or is not strict static JSON', true);
             }
+        });
+
+        function addQueryParamRow(defaultKey = '', defaultOp = 'equalTo', defaultValue = '') {
+            const list = document.getElementById('queryParamsList');
+            if (!list.querySelector('.query-param-row')) {
+                list.innerHTML = '';
+            }
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = createQueryParamRowHtml(defaultKey, defaultOp, defaultValue).trim();
+            const row = wrapper.firstElementChild;
+            list.appendChild(row);
+            return row;
+        }
+
+        document.getElementById('addQueryParamBtn').addEventListener('click', () => {
+            const row = addQueryParamRow('', 'equalTo', '');
+            row.querySelector('.qp-key').focus();
+            syncFormToJson();
+        });
+
+        const queryParamsList = document.getElementById('queryParamsList');
+        queryParamsList.addEventListener('input', (e) => {
+            if (e.target.classList.contains('qp-key') || e.target.classList.contains('qp-val')) {
+                syncFormToJson();
+            }
+        });
+        queryParamsList.addEventListener('change', (e) => {
+            if (e.target.classList.contains('qp-op')) {
+                const row = e.target.closest('.query-param-row');
+                const valInput = row.querySelector('.qp-val');
+                const isAbsent = e.target.value === 'absent';
+                valInput.disabled = isAbsent;
+                valInput.placeholder = getQueryParamValPlaceholder(e.target.value);
+                if (isAbsent) valInput.value = '';
+                syncFormToJson();
+            }
+        });
+        queryParamsList.addEventListener('click', (e) => {
+            const removeBtn = e.target.closest('.remove-qp-btn');
+            if (!removeBtn) return;
+            removeBtn.closest('.query-param-row').remove();
+            if (!queryParamsList.querySelector('.query-param-row')) {
+                queryParamsList.innerHTML = `<div class="small text-muted py-2">No query parameters. Click <strong>+ Add Param</strong> to match query strings.</div>`;
+            }
+            syncFormToJson();
+        });
+
+        function addResponseHeaderRow(defaultKey = '', defaultValue = '') {
+            const list = document.getElementById('responseHeadersList');
+            if (!list.querySelector('.resp-header-row')) {
+                list.innerHTML = '';
+            }
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = createHeaderRowHtml(defaultKey, defaultValue).trim();
+            const row = wrapper.firstElementChild;
+            list.appendChild(row);
+            return row;
+        }
+
+        document.getElementById('addRespHeaderBtn').addEventListener('click', () => {
+            const row = addResponseHeaderRow('', '');
+            row.querySelector('.resp-header-key').focus();
+            syncFormToJson();
+        });
+
+        const headersList = document.getElementById('responseHeadersList');
+        headersList.addEventListener('focusin', (e) => {
+            if (e.target.classList.contains('resp-header-val')) {
+                state.lastFocusedHeaderValueInput = e.target;
+            }
+        });
+        headersList.addEventListener('input', (e) => {
+            if (e.target.classList.contains('resp-header-key') || e.target.classList.contains('resp-header-val')) {
+                syncFormToJson();
+            }
+        });
+        headersList.addEventListener('click', (e) => {
+            const removeBtn = e.target.closest('.remove-header-btn');
+            if (!removeBtn) return;
+            removeBtn.closest('.resp-header-row').remove();
+            if (!headersList.querySelector('.resp-header-row')) {
+                headersList.innerHTML = `<div class="small text-muted py-2">No response headers. Click <strong>+ Add Header</strong> to add one.</div>`;
+            }
+            syncFormToJson();
+        });
+
+        document.querySelectorAll('.dynamic-insert-menu').forEach(menu => {
+            menu.addEventListener('click', (e) => {
+                const item = e.target.closest('[data-snippet]');
+                if (!item) return;
+                const snippet = item.dataset.snippet;
+                if (menu.dataset.target === 'body') {
+                    const bodyTextarea = document.getElementById('mockResponseBodyTextarea');
+                    insertAtCursor(bodyTextarea, snippet);
+                    syncFormToJson();
+                } else {
+                    let targetInput = state.lastFocusedHeaderValueInput;
+                    if (!targetInput || !document.body.contains(targetInput)) {
+                        targetInput = headersList.querySelector('.resp-header-val');
+                    }
+                    if (!targetInput) {
+                        const newRow = addResponseHeaderRow('X-Custom-Header', '');
+                        targetInput = newRow.querySelector('.resp-header-val');
+                    }
+                    state.lastFocusedHeaderValueInput = targetInput;
+                    insertAtCursor(targetInput, snippet);
+                    syncFormToJson();
+                }
+            });
+        });
+
+        document.getElementById('openMappingJsonModalBtn').addEventListener('click', syncFormToJson);
+
+        document.getElementById('copyMappingJsonBtn').addEventListener('click', () => {
+            syncFormToJson();
+            const btn = document.getElementById('copyMappingJsonBtn');
+            copyTextToClipboard(state.currentMappingJson || '{}')
+                .then(() => {
+                    btn.textContent = 'Copied!';
+                    btn.classList.add('copied');
+                    showToast('Mapping JSON copied to clipboard');
+                    setTimeout(() => {
+                        btn.textContent = 'Copy';
+                        btn.classList.remove('copied');
+                    }, 1500);
+                })
+                .catch(() => {
+                    showToast('Unable to copy Mapping JSON', true);
+                });
         });
 
         document.getElementById('mockForm').addEventListener('submit', (e) => {
@@ -1262,7 +2161,6 @@
             const projectId = state.activeProjectId;
             const name = document.getElementById('mockNameInput').value.trim();
             const urlPattern = document.getElementById('mockUrlInput').value.trim();
-            const jsonRaw = document.getElementById('mockJsonTextarea').value.trim();
 
             if (!name || !urlPattern) {
                 errBox.textContent = 'Mock Name and Endpoint URL are required.';
@@ -1270,15 +2168,8 @@
                 return;
             }
 
-            let parsed;
-            try {
-                parsed = JSON.parse(jsonRaw);
-                if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('JSON must be an object');
-            } catch (err) {
-                errBox.textContent = 'Invalid Mapping JSON: ' + err.message;
-                errBox.classList.remove('hidden');
-                return;
-            }
+            syncFormToJson();
+            const parsed = JSON.parse(state.currentMappingJson || '{}');
 
             const payload = {
                 projectId,
@@ -1287,7 +2178,7 @@
                 method: document.getElementById('mockMethodSelect').value,
                 urlMatchType: document.getElementById('mockMatchTypeSelect').value,
                 urlPattern,
-                statusCode: parseInt(document.getElementById('mockStatusInput').value || '200', 10) || 200,
+                statusCode: parseInt(document.getElementById('mockStatusSelect').value || '200', 10) || 200,
                 delayMs: Math.max(0, parseInt(document.getElementById('mockDelayInput').value || '0', 10) || 0),
                 enabled: document.getElementById('mockEnabledCheckbox').checked,
                 mappingJson: JSON.stringify(parsed, null, 2)
@@ -1301,8 +2192,6 @@
                 showToast(`Mock "${payload.name}" updated`);
             } else {
                 const newId = generateUuid();
-                parsed.id = newId;
-                payload.mappingJson = JSON.stringify(parsed, null, 2);
                 db.stubs.unshift({ id: newId, ...payload });
                 state.editingStubId = newId;
                 showToast(`Mock "${payload.name}" added`);
@@ -1607,6 +2496,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+        populateHttpStatusSelect();
         bindEvents();
         renderAll();
     });

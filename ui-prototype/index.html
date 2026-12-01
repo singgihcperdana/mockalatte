@@ -184,14 +184,13 @@
                                     <div class="col-md-4">
                                         <label for="mockMatchTypeSelect" class="form-label">URL Match Type</label>
                                         <select id="mockMatchTypeSelect" class="form-select">
-                                            <option value="urlPath">urlPath</option>
-                                            <option value="urlPathPattern">urlPathPattern</option>
-                                            <option value="url">url</option>
+                                            <option value="urlPath">Exact Path (urlPath)</option>
+                                            <option value="urlPathPattern">Regex Path (urlPathPattern)</option>
                                         </select>
                                     </div>
                                     <div class="col-md-4">
-                                        <label for="mockStatusInput" class="form-label">HTTP Status</label>
-                                        <input id="mockStatusInput" type="number" class="form-control" min="100" max="599" value="200">
+                                        <label for="mockStatusSelect" class="form-label">HTTP Status</label>
+                                        <select id="mockStatusSelect" class="form-select"></select>
                                     </div>
 
                                     <div class="col-md-8">
@@ -203,6 +202,25 @@
                                         <input id="mockDelayInput" type="number" class="form-control" min="0" value="0">
                                     </div>
 
+                                    <div id="regexHelperBox" class="col-12 hidden">
+                                        <div class="border rounded p-2 px-3 d-flex flex-column gap-2" style="background: #FBF7F3; border-color: var(--border) !important;">
+                                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                                                <span class="small text-secondary fw-medium">Regex Helpers (click to insert into Endpoint URL):</span>
+                                                <div class="d-flex align-items-center flex-wrap gap-1">
+                                                    <button type="button" class="btn btn-soft btn-sm py-0 px-2 regex-chip-btn" style="font-size: 11.5px;" data-regex="[0-9]+" title="Match digits, e.g. /api/v1/products/123">+ Number <code>[0-9]+</code></button>
+                                                    <button type="button" class="btn btn-soft btn-sm py-0 px-2 regex-chip-btn" style="font-size: 11.5px;" data-regex="[^/]+" title="Match any single path segment without slash">+ Segment <code>[^/]+</code></button>
+                                                    <button type="button" class="btn btn-soft btn-sm py-0 px-2 regex-chip-btn" style="font-size: 11.5px;" data-regex="[0-9a-fA-F-]{36}" title="Match a 36-char UUID">+ UUID <code>[0-9a-fA-F-]{36}</code></button>
+                                                    <button type="button" class="btn btn-soft btn-sm py-0 px-2 regex-chip-btn" style="font-size: 11.5px;" data-regex=".*" title="Match anything including subpaths">+ Wildcard <code>.*</code></button>
+                                                </div>
+                                            </div>
+                                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                                <label for="regexTestPathInput" class="small text-secondary mb-0" style="white-space: nowrap;">Test sample path:</label>
+                                                <input id="regexTestPathInput" type="text" class="form-control form-control-sm mono" style="max-width: 340px;" placeholder="e.g. /api/v1/products/123 (actual URL)">
+                                                <span id="regexTestBadge" class="sem-badge badge-muted">Type a sample path</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
                                     <div class="col-12">
                                         <div class="form-check">
                                             <input id="mockEnabledCheckbox" type="checkbox" class="form-check-input" checked>
@@ -211,16 +229,120 @@
                                     </div>
                                 </div>
 
-                                <div>
-                                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-                                        <div class="d-flex align-items-center gap-2">
-                                            <label for="mockJsonTextarea" class="form-label mb-0">Mapping JSON (Two-Way Sync)</label>
-                                            <span id="jsonStatusBadge" class="sem-badge badge-ok">JSON Valid</span>
-                                        </div>
-                                        <button type="button" id="formatJsonBtn" class="btn btn-outline-secondary btn-sm py-1 px-2" style="font-size: 12px;">Format JSON</button>
+                                <!-- RESPONSE & MAPPING SUB-TABS -->
+                                <div class="border rounded" style="background: var(--bg-app); border-color: var(--border) !important;">
+                                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 px-3 pt-2 border-bottom" style="background: #FBF7F3;">
+                                        <ul class="nav nav-tabs ws-tabs" id="mockEditorSubTabs">
+                                            <li class="nav-item">
+                                                <button type="button" class="nav-link" data-editor-tab="params">
+                                                    Query Params <span id="queryParamsCountChip" class="count-chip ms-1">0</span>
+                                                </button>
+                                            </li>
+                                            <li class="nav-item">
+                                                <button type="button" class="nav-link active" data-editor-tab="body">Response Body</button>
+                                            </li>
+                                            <li class="nav-item">
+                                                <button type="button" class="nav-link" data-editor-tab="headers">
+                                                    Response Headers <span id="respHeadersCountChip" class="count-chip ms-1">0</span>
+                                                </button>
+                                            </li>
+                                            <li class="nav-item">
+                                                <button type="button" class="nav-link" data-editor-tab="playground">
+                                                    Playground
+                                                </button>
+                                            </li>
+                                        </ul>
+                                        <button type="button" id="openMappingJsonModalBtn" class="btn btn-outline-secondary btn-sm py-1 px-2 mb-1" style="font-size: 11.5px;" data-bs-toggle="modal" data-bs-target="#mappingJsonModal">
+                                            Mapping JSON
+                                        </button>
                                     </div>
-                                    <textarea id="mockJsonTextarea" class="form-control json-editor" spellcheck="false"></textarea>
-                                    <div id="jsonSyntaxError" class="small mt-1 hidden" style="color: var(--sem-red-text);"></div>
+
+                                    <!-- SUB-TAB 1: QUERY PARAMS -->
+                                    <div id="editorParamsPane" class="p-3 hidden">
+                                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                                            <span class="small text-secondary">Match incoming query parameters (e.g. <code>?category=coffee</code>).</span>
+                                            <button type="button" id="addQueryParamBtn" class="btn btn-outline-secondary btn-sm py-1 px-2" style="font-size: 12px;">+ Add Param</button>
+                                        </div>
+                                        <div id="queryParamsList" class="d-flex flex-column gap-2"></div>
+                                    </div>
+
+                                    <!-- SUB-TAB 2: RESPONSE BODY -->
+                                    <div id="editorBodyPane" class="p-3">
+                                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                                            <span id="bodyModeBadge" class="sem-badge badge-muted">Static JSON</span>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <div class="dropdown">
+                                                    <button type="button" class="btn btn-soft btn-sm py-1 px-2 dropdown-toggle" style="font-size: 12px;" data-bs-toggle="dropdown" aria-expanded="false">
+                                                        + Insert Dynamic
+                                                    </button>
+                                                    <ul class="dropdown-menu dropdown-menu-end shadow-sm dynamic-insert-menu" data-target="body" style="min-width: 260px; font-size: 12.5px;">
+                                                        <li><button type="button" class="dropdown-item" data-snippet="{{randomValue type='UUID'}}"><strong>Random UUID</strong><div class="text-secondary" style="font-size:11px;">{{randomValue type='UUID'}}</div></button></li>
+                                                        <li><button type="button" class="dropdown-item" data-snippet="{{randomString min=5 max=12}}"><strong>Random String (min-max)</strong><div class="text-secondary" style="font-size:11px;">{{randomString min=5 max=12}}</div></button></li>
+                                                        <li><button type="button" class="dropdown-item" data-snippet="{{randomInt lower=10 upper=999}}"><strong>Random Int (min-max)</strong><div class="text-secondary" style="font-size:11px;">{{randomInt lower=10 upper=999}}</div></button></li>
+                                                        <li><button type="button" class="dropdown-item" data-snippet="{{randomDate min='2026-01-01 00:00:00' max='2026-12-31 23:59:59' format='yyyy-MM-dd HH:mm:ss'}}"><strong>Random Datetime (min-max)</strong><div class="text-secondary" style="font-size:11px;">{{randomDate min='...' max='...'}}</div></button></li>
+                                                        <li><button type="button" class="dropdown-item" data-snippet="{{randomTime min='08:00:00' max='17:00:00' format='HH:mm:ss'}}"><strong>Random Time (min-max)</strong><div class="text-secondary" style="font-size:11px;">{{randomTime min='08:00:00' max='17:00:00'}}</div></button></li>
+                                                        <li><hr class="dropdown-divider"></li>
+                                                        <li><button type="button" class="dropdown-item" data-snippet="{{now format='yyyy-MM-dd HH:mm:ss'}}"><strong>Current Datetime (now)</strong><div class="text-secondary" style="font-size:11px;">{{now format='yyyy-MM-dd HH:mm:ss'}}</div></button></li>
+                                                    </ul>
+                                                </div>
+                                                <button type="button" id="formatBodyJsonBtn" class="btn btn-outline-secondary btn-sm py-1 px-2" style="font-size: 12px;">Format JSON</button>
+                                            </div>
+                                        </div>
+                                        <textarea id="mockResponseBodyTextarea" class="form-control json-editor" style="min-height: 230px;" spellcheck="false" placeholder='{"status": "ok"}'></textarea>
+                                    </div>
+
+                                    <!-- SUB-TAB 2: RESPONSE HEADERS -->
+                                    <div id="editorHeadersPane" class="p-3 hidden">
+                                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                                            <span class="small text-secondary">Click a header value field, then insert a dynamic value if needed.</span>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <div class="dropdown">
+                                                    <button type="button" class="btn btn-soft btn-sm py-1 px-2 dropdown-toggle" style="font-size: 12px;" data-bs-toggle="dropdown" aria-expanded="false">
+                                                        + Insert Dynamic
+                                                    </button>
+                                                    <ul class="dropdown-menu dropdown-menu-end shadow-sm dynamic-insert-menu" data-target="header" style="min-width: 260px; font-size: 12.5px;">
+                                                        <li><button type="button" class="dropdown-item" data-snippet="{{randomValue type='UUID'}}"><strong>Random UUID</strong><div class="text-secondary" style="font-size:11px;">{{randomValue type='UUID'}}</div></button></li>
+                                                        <li><button type="button" class="dropdown-item" data-snippet="{{randomString min=5 max=12}}"><strong>Random String (min-max)</strong><div class="text-secondary" style="font-size:11px;">{{randomString min=5 max=12}}</div></button></li>
+                                                        <li><button type="button" class="dropdown-item" data-snippet="{{randomInt lower=10 upper=999}}"><strong>Random Int (min-max)</strong><div class="text-secondary" style="font-size:11px;">{{randomInt lower=10 upper=999}}</div></button></li>
+                                                        <li><button type="button" class="dropdown-item" data-snippet="{{randomDate min='2026-01-01 00:00:00' max='2026-12-31 23:59:59' format='yyyy-MM-dd HH:mm:ss'}}"><strong>Random Datetime (min-max)</strong><div class="text-secondary" style="font-size:11px;">{{randomDate min='...' max='...'}}</div></button></li>
+                                                        <li><button type="button" class="dropdown-item" data-snippet="{{randomTime min='08:00:00' max='17:00:00' format='HH:mm:ss'}}"><strong>Random Time (min-max)</strong><div class="text-secondary" style="font-size:11px;">{{randomTime min='08:00:00' max='17:00:00'}}</div></button></li>
+                                                        <li><hr class="dropdown-divider"></li>
+                                                        <li><button type="button" class="dropdown-item" data-snippet="{{now format='yyyy-MM-dd HH:mm:ss'}}"><strong>Current Datetime (now)</strong><div class="text-secondary" style="font-size:11px;">{{now format='yyyy-MM-dd HH:mm:ss'}}</div></button></li>
+                                                    </ul>
+                                                </div>
+                                                <button type="button" id="addRespHeaderBtn" class="btn btn-outline-secondary btn-sm py-1 px-2" style="font-size: 12px;">+ Add Header</button>
+                                            </div>
+                                        </div>
+                                        <div id="responseHeadersList" class="d-flex flex-column gap-2"></div>
+                                    </div>
+
+                                    <!-- SUB-TAB 4: PLAYGROUND -->
+                                    <div id="editorPlaygroundPane" class="p-3 hidden">
+                                        <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+                                            <select id="playgroundMethodSelect" class="form-select form-select-sm" style="width: 105px;">
+                                                <option value="GET">GET</option>
+                                                <option value="POST">POST</option>
+                                                <option value="PUT">PUT</option>
+                                                <option value="PATCH">PATCH</option>
+                                                <option value="DELETE">DELETE</option>
+                                            </select>
+                                            <div class="input-group input-group-sm flex-grow-1" style="min-width: 240px;">
+                                                <span id="playgroundBaseUrl" class="input-group-text mono" style="background: #FBF7F3; color: var(--coffee-text);">http://localhost:9001</span>
+                                                <input id="playgroundUrlInput" type="text" class="form-control mono" placeholder="/api/v1/products?category=coffee">
+                                            </div>
+                                            <button type="button" id="playgroundResetBtn" class="btn btn-outline-secondary btn-sm py-1 px-2" title="Reset URL &amp; Method from Mock">Reset</button>
+                                            <button type="button" id="playgroundSendBtn" class="btn btn-primary btn-sm py-1 px-3">Send Request</button>
+                                        </div>
+
+                                        <div class="d-flex align-items-center justify-content-between gap-2 px-2 py-1 rounded border mb-3" style="background: #FBF7F3; border-color: var(--border) !important;">
+                                            <code id="playgroundCurlPreview" class="small mono text-truncate" style="color: var(--coffee-text);"></code>
+                                            <button type="button" id="copyPlaygroundCurlBtn" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 11px; white-space: nowrap;">Copy cURL</button>
+                                        </div>
+
+                                        <div id="playgroundResultBox" class="border rounded p-3 bg-white" style="border-color: var(--border) !important;">
+                                            <div class="small text-muted">Click <strong>Send Request</strong> to test the generated Mapping JSON (method, path/regex, query params, delay, and dynamic response templates).</div>
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 border-top pt-3">
@@ -402,6 +524,27 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                     <button type="button" id="confirmModalOkBtn" class="btn btn-danger">Confirm</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAPPING JSON PREVIEW MODAL -->
+    <div class="modal fade" id="mappingJsonModal" tabindex="-1" aria-labelledby="mappingJsonModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content border">
+                <div class="modal-header">
+                    <h2 id="mappingJsonModalTitle" class="modal-title h6 fw-bold">WireMock Mapping JSON</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="code-box">
+                        <button type="button" id="copyMappingJsonBtn" class="code-copy-btn">Copy</button>
+                        <pre id="mockMappingJsonPreview" class="code-viewer" style="min-height: 240px; max-height: 60vh;"></pre>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
                 </div>
             </div>
         </div>
