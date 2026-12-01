@@ -233,7 +233,7 @@ code {
 }
 
 .topbar {
-    min-height: 66px;
+    height: 66px;
     background: var(--surface);
     border-top: 3px solid var(--brand-primary);
     border-bottom: 1px solid var(--border);
