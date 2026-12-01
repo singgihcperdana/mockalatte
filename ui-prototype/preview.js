@@ -686,7 +686,7 @@
                 return { ok: true, message: `Port ${port} is currently used by project "${self.name}" (no conflict).` };
             }
         }
-        return { ok: true, message: `Available: Port ${port} is free and ready for WireMock.` };
+        return { ok: true, message: `Available: Port ${port} is free and ready to use.` };
     }
 
     function renderMockEditor() {
@@ -1260,7 +1260,7 @@
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <span class="sem-badge badge-error">PORT OFFLINE</span>
-                        <span class="small text-danger fw-medium">Project &quot;${escapeHtml(proj.name)}&quot; (:${proj.port}) is Inactive — WireMock port is stopped. Activate the project to test requests.</span>
+                        <span class="small text-danger fw-medium">Project &quot;${escapeHtml(proj.name)}&quot; (:${proj.port}) is Inactive — mock server port is stopped. Activate the project to test requests.</span>
                     </div>
                 </div>
             `;
