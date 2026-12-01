@@ -251,14 +251,19 @@
                                                     Response Headers <span id="respHeadersCountChip" class="count-chip ms-1">0</span>
                                                 </button>
                                             </li>
+                                            <li class="nav-item d-flex align-items-center px-1" aria-hidden="true">
+                                                <span style="width: 1px; height: 16px; background: var(--border-strong); display: inline-block;"></span>
+                                            </li>
                                             <li class="nav-item">
-                                                <button type="button" class="nav-link" data-editor-tab="playground">
-                                                    Playground
+                                                <button type="button" class="nav-link d-inline-flex align-items-center gap-1" data-editor-tab="playground">
+                                                    <svg width="11" height="11" viewBox="0 0 16 16" fill="var(--sem-green-text)" aria-hidden="true"><path d="M4 3.2v9.6a.6.6 0 0 0 .92.51l7.6-4.8a.6.6 0 0 0 0-1.02L4.92 2.69A.6.6 0 0 0 4 3.2z"/></svg>
+                                                    <span>Playground</span>
                                                 </button>
                                             </li>
                                         </ul>
-                                        <button type="button" id="openMappingJsonModalBtn" class="btn btn-outline-secondary btn-sm py-1 px-2 mb-1" style="font-size: 11.5px;" data-bs-toggle="modal" data-bs-target="#mappingJsonModal">
-                                            Mapping JSON
+                                        <button type="button" id="openMappingJsonModalBtn" class="btn-ghost-muted d-inline-flex align-items-center gap-1 mb-1" data-bs-toggle="modal" data-bs-target="#mappingJsonModal" title="Inspect generated Mapping JSON">
+                                            <span class="mono" style="font-size: 11px;">{}</span>
+                                            <span>Mapping JSON</span>
                                         </button>
                                     </div>
 
