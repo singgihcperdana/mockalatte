@@ -497,13 +497,19 @@
 
             const isExpanded = search ? true : proj.expanded;
             const isActiveProject = proj.id === state.activeProjectId;
+            const isProjectRunning = proj.enabled && proj.running;
 
             const childrenHtml = filteredStubs.length === 0
                 ? `<div class="tree-empty-child">No mocks match the current filter</div>`
                 : filteredStubs.map(s => {
                     const isSelected = s.id === state.editingStubId;
+                    const pillClass = !s.enabled ? 'off' : (isProjectRunning ? 'on' : 'paused');
+                    const pillLabel = !s.enabled ? 'Inactive' : (isProjectRunning ? 'Active' : 'Paused');
+                    const pillTitle = !s.enabled
+                        ? 'Mock is inactive'
+                        : (isProjectRunning ? 'Mock is active' : 'Mock is enabled, but paused while project is inactive');
                     return `
-                        <div class="tree-mock-item ${isSelected ? 'selected' : ''} ${!s.enabled ? 'disabled-mock' : ''}"
+                        <div class="tree-mock-item ${isSelected ? 'selected' : ''} ${(!s.enabled || !isProjectRunning) ? 'disabled-mock' : ''}"
                              data-stub-id="${escapeHtml(s.id)}" data-project-id="${proj.id}">
                             <div class="tree-mock-main">
                                 <div class="tree-mock-top">
@@ -512,13 +518,13 @@
                                 </div>
                                 <div class="tree-mock-url">${escapeHtml(s.urlPattern)}</div>
                             </div>
-                            <span class="onoff-pill ${s.enabled ? 'on' : 'off'}">${s.enabled ? 'Active' : 'Inactive'}</span>
+                            <span class="onoff-pill ${pillClass}" title="${pillTitle}">${pillLabel}</span>
                         </div>
                     `;
                 }).join('');
 
             return `
-                <div class="tree-project ${isActiveProject ? 'active-project' : ''}" data-project-id="${proj.id}">
+                <div class="tree-project ${isActiveProject ? 'active-project' : ''} ${!isProjectRunning ? 'inactive-project' : ''}" data-project-id="${proj.id}">
                     <div class="tree-project-header" data-select-project="${proj.id}">
                         <div class="tree-project-left">
                             <span class="chevron ${isExpanded ? 'expanded' : ''}" data-chevron-project="${proj.id}" title="Expand / Collapse mock list">
@@ -737,11 +743,25 @@
             const regexTestInput = document.getElementById('regexTestPathInput');
             if (regexTestInput) regexTestInput.value = '';
             updateRegexHelperUI();
+            updateMockProjectInactiveBanner();
             syncPlaygroundDefaults(true);
             document.getElementById('mockFormError').classList.add('hidden');
         } finally {
             state.syncLock = false;
         }
+    }
+
+    function updateMockProjectInactiveBanner() {
+        const proj = getProjectById(state.activeProjectId);
+        const banner = document.getElementById('mockProjectInactiveBanner');
+        const label = document.getElementById('mockInactiveProjLabel');
+        const pausedHint = document.getElementById('mockPausedHint');
+        const mockEnabled = document.getElementById('mockEnabledCheckbox').checked;
+        if (!banner || !proj) return;
+        const isStopped = !proj.enabled || !proj.running;
+        if (label) label.textContent = `${proj.name} (:${proj.port})`;
+        banner.classList.toggle('hidden', !isStopped);
+        if (pausedHint) pausedHint.classList.toggle('hidden', !(isStopped && mockEnabled));
     }
 
     function renderEditorSubTabs() {
@@ -1229,10 +1249,23 @@
         const reqPath = qIdx >= 0 ? fullInput.slice(0, qIdx) : fullInput;
         const searchParams = new URLSearchParams(qIdx >= 0 ? fullInput.slice(qIdx + 1) : '');
 
+        const isProjectRunning = proj.enabled && proj.running;
         const isEnabled = document.getElementById('mockEnabledCheckbox').checked;
         const reqSpec = mapping.request || {};
         const respSpec = mapping.response || {};
         const expectedMethod = (reqSpec.method || 'GET').toUpperCase();
+
+        if (!isProjectRunning) {
+            resultBox.innerHTML = `
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="sem-badge badge-error">PORT OFFLINE</span>
+                        <span class="small text-danger fw-medium">Project &quot;${escapeHtml(proj.name)}&quot; (:${proj.port}) is Inactive — WireMock port is stopped. Activate the project to test requests.</span>
+                    </div>
+                </div>
+            `;
+            return;
+        }
 
         let matched = true;
         let reason = 'Matched current Mapping JSON';
@@ -1928,6 +1961,14 @@
         });
 
         document.getElementById('mockResponseBodyTextarea').addEventListener('input', syncFormToJson);
+        document.getElementById('mockEnabledCheckbox').addEventListener('change', updateMockProjectInactiveBanner);
+        document.getElementById('goToProjectSettingsFromMockBtn').addEventListener('click', () => {
+            state.contextLevel = 'project';
+            state.editingStubId = null;
+            state.activeWsTab = 'detail';
+            renderSidebarTree();
+            renderWorkspace();
+        });
 
         const mockUrlInput = document.getElementById('mockUrlInput');
         ['focus', 'click', 'keyup', 'input'].forEach(evt => {

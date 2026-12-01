@@ -158,6 +158,10 @@
                             </div>
 
                             <form id="mockForm" class="card-body p-4 d-flex flex-column gap-3" novalidate>
+                                <div id="mockProjectInactiveBanner" class="alert alert-warning py-2 px-3 mb-0 small d-flex align-items-center justify-content-between flex-wrap gap-2 hidden">
+                                    <span>Project <strong id="mockInactiveProjLabel"></strong> is currently <strong>Inactive</strong> — its WireMock port is stopped, so this mock will not serve traffic until the project is activated.</span>
+                                    <button type="button" id="goToProjectSettingsFromMockBtn" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 11.5px; white-space: nowrap;">Project Settings</button>
+                                </div>
                                 <div id="mockFormError" class="alert alert-coffee-err py-2 px-3 mb-0 small hidden"></div>
 
                                 <div class="row g-3">
@@ -225,6 +229,7 @@
                                         <div class="form-check">
                                             <input id="mockEnabledCheckbox" type="checkbox" class="form-check-input" checked>
                                             <label for="mockEnabledCheckbox" class="form-check-label">Active</label>
+                                            <span id="mockPausedHint" class="small ms-2 hidden" style="color: var(--sem-amber-text);">(paused while project is inactive)</span>
                                         </div>
                                     </div>
                                 </div>

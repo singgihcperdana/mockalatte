@@ -652,7 +652,9 @@ button.user-chip:hover {
     flex-shrink: 0;
 }
 .onoff-pill.on { color: var(--sem-green-text); background: var(--sem-green-bg); }
+.onoff-pill.paused { color: var(--sem-amber-text); background: var(--sem-amber-bg); }
 .onoff-pill.off { color: var(--text-muted); background: #efebe7; }
+.tree-project.inactive-project .tree-children { opacity: 0.78; }
 
 .alert-coffee-info {
     background: var(--accent-soft);
