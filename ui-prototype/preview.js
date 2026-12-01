@@ -854,6 +854,9 @@
         document.getElementById('logsCountChip').textContent = String(chipCount);
 
         const container = document.getElementById('logListContainer');
+        const openLogIds = new Set(
+            [...container.querySelectorAll('details[open][data-log-id]')].map(d => d.dataset.logId)
+        );
         if (logs.length === 0) {
             container.innerHTML = `<div class="empty-box">No request logs yet.</div>`;
             return;
@@ -861,6 +864,7 @@
 
         container.innerHTML = logs.map(log => {
             const ts = formatLogTimestamp(log.time);
+            const isOpen = openLogIds.has(log.id) ? ' open' : '';
             return `
             <article class="card p-3">
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
@@ -876,7 +880,7 @@
                         <span class="small text-secondary mono" title="${escapeHtml(ts.full)}">${escapeHtml(ts.display)}</span>
                     </div>
                 </div>
-                <details class="mt-2 pt-2 border-top">
+                <details class="mt-2 pt-2 border-top" data-log-id="${escapeHtml(log.id)}"${isOpen}>
                     <summary class="small fw-semibold" style="cursor:pointer; color:var(--brand-primary);">
                         View Request &amp; Response Details
                     </summary>
@@ -1331,18 +1335,24 @@
         let autoRefreshTimer = null;
         let isRefreshingLogs = false;
         const autoRefreshCb = document.getElementById('autoRefreshLogsCheckbox');
+        const autoRefreshSpinner = document.getElementById('autoRefreshSpinner');
         const refreshLogsBtn = document.getElementById('refreshLogsBtn');
         const logsOverlay = document.getElementById('logsLoadingOverlay');
 
         function triggerLogsRefresh(isManual = false) {
             if (isRefreshingLogs || state.activeWsTab !== 'logs') return;
             isRefreshingLogs = true;
-            logsOverlay.classList.remove('hidden');
+            if (isManual) {
+                logsOverlay.classList.remove('hidden');
+            } else {
+                autoRefreshSpinner.classList.remove('hidden');
+            }
             refreshLogsBtn.disabled = true;
 
             setTimeout(() => {
                 renderRequestLogs();
                 logsOverlay.classList.add('hidden');
+                autoRefreshSpinner.classList.add('hidden');
                 refreshLogsBtn.disabled = autoRefreshCb.checked;
                 isRefreshingLogs = false;
                 if (isManual) {
@@ -1361,7 +1371,7 @@
                     if (state.activeWsTab === 'logs') {
                         triggerLogsRefresh(false);
                     }
-                }, 3000);
+                }, 5000);
             }
         });
 

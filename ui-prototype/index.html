@@ -248,9 +248,10 @@
                                         <option value="unmatched">Unmatched Only</option>
                                     </select>
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                                        <div class="form-check form-check-inline mb-0 me-1">
-                                            <input id="autoRefreshLogsCheckbox" type="checkbox" class="form-check-input">
-                                            <label for="autoRefreshLogsCheckbox" class="form-check-label small fw-medium">Auto-refresh (3s)</label>
+                                        <div class="form-check form-check-inline d-inline-flex align-items-center gap-1 mb-0 me-1">
+                                            <input id="autoRefreshLogsCheckbox" type="checkbox" class="form-check-input mt-0">
+                                            <label for="autoRefreshLogsCheckbox" class="form-check-label small fw-medium">Auto-refresh (5s)</label>
+                                            <span id="autoRefreshSpinner" class="spinner-border spinner-border-sm hidden" style="width: 12px; height: 12px; color: var(--brand-primary);" aria-hidden="true"></span>
                                         </div>
                                         <button type="button" id="refreshLogsBtn" class="btn btn-outline-secondary btn-sm">Refresh</button>
                                         <button type="button" id="clearLogsBtn" class="btn btn-outline-danger btn-sm">Clear Logs</button>
