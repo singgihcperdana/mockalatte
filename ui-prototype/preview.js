@@ -200,7 +200,7 @@
             1: [
                 {
                     id: 'log-1',
-                    time: '21:42:10',
+                    time: new Date(Date.now() - 5 * 60000).toISOString(),
                     method: 'GET',
                     url: '/api/v1/products',
                     matched: true,
@@ -214,7 +214,7 @@
                 },
                 {
                     id: 'log-2',
-                    time: '21:40:03',
+                    time: new Date(Date.now() - 26 * 3600000).toISOString(),
                     method: 'GET',
                     url: '/api/v1/products/unknown',
                     matched: false,
@@ -230,7 +230,7 @@
             2: [
                 {
                     id: 'log-3',
-                    time: '21:38:55',
+                    time: new Date(Date.now() - 28 * 3600000).toISOString(),
                     method: 'GET',
                     url: '/api/v1/invoices/INV-202601',
                     matched: true,
@@ -321,13 +321,6 @@
 
     // ==================== RENDER TOP BAR ====================
     function renderTopbar() {
-        const simSelect = document.getElementById('simUserSelect');
-        simSelect.innerHTML = db.users.map(u =>
-            `<option value="${escapeHtml(u.username)}" ${u.username === state.currentUsername ? 'selected' : ''}>
-                ${escapeHtml(u.username)} (${u.role})
-            </option>`
-        ).join('');
-
         const user = getCurrentUser();
         const chip = document.getElementById('currentUserChip');
         chip.innerHTML = `
@@ -341,11 +334,12 @@
             state.activeView = 'projects';
         }
 
-        document.getElementById('navProjectsBtn').classList.toggle('active', state.activeView === 'projects');
-        document.getElementById('navUsersBtn').classList.toggle('active', state.activeView === 'users');
+        const isUsersView = state.activeView === 'users';
+        navUsersBtn.classList.toggle('btn-primary', isUsersView);
+        navUsersBtn.classList.toggle('btn-outline-secondary', !isUsersView);
 
-        document.getElementById('workspaceView').classList.toggle('hidden', state.activeView !== 'projects');
-        document.getElementById('usersView').classList.toggle('hidden', state.activeView !== 'users');
+        document.getElementById('workspaceView').classList.toggle('hidden', isUsersView);
+        document.getElementById('usersView').classList.toggle('hidden', !isUsersView);
     }
 
     // ==================== RENDER SIDEBAR TREE ====================
@@ -796,6 +790,24 @@
         });
     }
 
+    function formatLogTimestamp(isoString) {
+        if (!isoString) return { display: '', full: '' };
+        const d = new Date(isoString);
+        if (Number.isNaN(d.getTime())) return { display: String(isoString), full: String(isoString) };
+
+        const pad = n => String(n).padStart(2, '0');
+        const datePart = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        const timePart = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        const full = `${datePart} ${timePart}`;
+
+        const now = new Date();
+        const isSameDay = d.getFullYear() === now.getFullYear()
+            && d.getMonth() === now.getMonth()
+            && d.getDate() === now.getDate();
+
+        return { display: isSameDay ? timePart : full, full };
+    }
+
     function renderRequestLogs() {
         const proj = getProjectById(state.activeProjectId);
         if (!proj) return;
@@ -847,7 +859,9 @@
             return;
         }
 
-        container.innerHTML = logs.map(log => `
+        container.innerHTML = logs.map(log => {
+            const ts = formatLogTimestamp(log.time);
+            return `
             <article class="card p-3">
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <div class="d-flex align-items-center flex-wrap gap-2">
@@ -859,7 +873,7 @@
                     </div>
                     <div class="d-flex align-items-center gap-2">
                         <span class="sem-badge ${log.status >= 400 ? 'badge-error' : 'badge-ok'}">HTTP ${log.status}</span>
-                        <span class="small text-secondary mono">${escapeHtml(log.time)}</span>
+                        <span class="small text-secondary mono" title="${escapeHtml(ts.full)}">${escapeHtml(ts.display)}</span>
                     </div>
                 </div>
                 <details class="mt-2 pt-2 border-top">
@@ -882,7 +896,8 @@
                     </div>
                 </details>
             </article>
-        `).join('');
+        `;
+        }).join('');
     }
 
     // ==================== RENDER USERS VIEW (ADMIN) ====================
@@ -977,25 +992,21 @@
 
     // ==================== EVENTS ====================
     function bindEvents() {
-        document.getElementById('simUserSelect').addEventListener('change', (e) => {
-            state.currentUsername = e.target.value;
-            localStorage.setItem('mockalatte_proto_user', state.currentUsername);
-            state.activeProjectId = null;
-            state.editingStubId = null;
-            state.contextLevel = 'project';
-            state.activeWsTab = 'detail';
-            state.logFilter = 'all';
-            renderAll();
-            showToast(`Signed in as ${state.currentUsername} (${getCurrentUser().role})`);
-        });
-
-        document.getElementById('navProjectsBtn').addEventListener('click', () => {
-            state.activeView = 'projects';
-            renderAll();
+        document.getElementById('brandHomeLink').addEventListener('click', (e) => {
+            if (state.activeView === 'users') {
+                e.preventDefault();
+                state.activeView = 'projects';
+                renderAll();
+            }
         });
 
         document.getElementById('navUsersBtn').addEventListener('click', () => {
-            state.activeView = 'users';
+            state.activeView = state.activeView === 'users' ? 'projects' : 'users';
+            renderAll();
+        });
+
+        document.getElementById('backToProjectsBtn').addEventListener('click', () => {
+            state.activeView = 'projects';
             renderAll();
         });
 

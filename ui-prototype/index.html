@@ -11,31 +11,25 @@
     <div class="app-shell">
         <!-- TOP BAR -->
         <header class="topbar navbar navbar-expand-lg px-3 py-1">
-            <div class="d-flex align-items-center gap-3 flex-wrap">
-                <a href="./index.html" class="d-flex align-items-center text-decoration-none">
-                    <img src="./assets/logo-horizontal.png" alt="Mockalatte" style="height: 50px; width: auto; display: block;">
-                </a>
-
-                <div class="topbar-divider d-none d-md-block"></div>
-
-                <ul class="nav nav-pills gap-1">
-                    <li class="nav-item">
-                        <button type="button" id="navProjectsBtn" class="nav-link active">Mock Workspace</button>
-                    </li>
-                    <li class="nav-item">
-                        <button type="button" id="navUsersBtn" class="nav-link">Users &amp; Project Access</button>
-                    </li>
-                </ul>
-            </div>
+            <a id="brandHomeLink" href="./index.html" class="d-flex align-items-center text-decoration-none" title="Back to Projects">
+                <img src="./assets/logo-horizontal.png" alt="Mockalatte" style="height: 50px; width: auto; display: block;">
+            </a>
 
             <div class="d-flex align-items-center gap-2 ms-auto flex-wrap">
-                <div class="role-sim-box d-flex align-items-center gap-2" title="Simulate signing in as another user (prototype only)">
-                    <span class="small fw-semibold text-secondary text-nowrap">Simulate User:</span>
-                    <select id="simUserSelect" class="form-select form-select-sm fw-semibold" style="width: auto;"></select>
+                <button type="button" id="navUsersBtn" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 32px; padding: 0;" title="Users &amp; Project Access" aria-label="Users &amp; Project Access">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                        <circle cx="9" cy="7" r="4"/>
+                        <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                    </svg>
+                </button>
+                <div class="dropdown">
+                    <button type="button" id="currentUserChip" class="user-chip dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"></button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 150px; font-size: 13px;">
+                        <li><a id="logoutLink" href="./login.html" class="dropdown-item text-danger fw-medium">Logout</a></li>
+                    </ul>
                 </div>
-
-                <span id="currentUserChip" class="user-chip"></span>
-                <a href="./login.html" class="btn btn-outline-secondary btn-sm">Login Page</a>
             </div>
         </header>
 
@@ -273,6 +267,10 @@
 
         <!-- VIEW 2: USERS & PROJECT ACCESS (ADMIN ONLY) -->
         <div id="usersView" class="workspace-content hidden" style="flex:1; overflow-y:auto;">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h1 class="h6 fw-bold mb-0" style="color: var(--brand-primary);">Users &amp; Project Access</h1>
+                <button type="button" id="backToProjectsBtn" class="btn btn-outline-secondary btn-sm">&larr; Back to Projects</button>
+            </div>
             <div class="row g-3 align-items-start">
                 <!-- LEFT: USER LIST -->
                 <div class="col-lg-5">

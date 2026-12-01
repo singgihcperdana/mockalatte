@@ -276,13 +276,19 @@ code {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 10px;
+    padding: 5px 11px;
     border-radius: 999px;
     background: var(--accent-soft);
     border: 1px solid var(--border);
     font-size: 12px;
     font-weight: 600;
     color: var(--text-primary);
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+button.user-chip:hover {
+    background: #ebdfd5;
+    border-color: var(--brand-accent);
 }
 
 .role-tag {
