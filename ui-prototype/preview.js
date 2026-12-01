@@ -43,14 +43,14 @@
             {
                 id: 2,
                 username: 'singgih',
-                role: 'USER',
+                role: 'DEVELOPER',
                 enabled: true,
                 projectIds: [1, 2] // product & finance
             },
             {
                 id: 3,
                 username: 'tono',
-                role: 'USER',
+                role: 'DEVELOPER',
                 enabled: true,
                 projectIds: [1, 3] // product & notif
             }
@@ -910,65 +910,71 @@
         const filtered = db.users.filter(u => !q || u.username.toLowerCase().includes(q));
 
         const listContainer = document.getElementById('userListContainer');
-        listContainer.innerHTML = filtered.map(u => {
-            const assignedHtml = u.role === 'ADMIN'
-                ? `<span class="sem-badge badge-ok">All Projects</span>`
-                : (u.projectIds.length === 0
-                    ? `<span class="sem-badge badge-muted">No projects assigned</span>`
-                    : u.projectIds.map(pid => {
-                        const p = getProjectById(pid);
-                        return p ? `<span class="port-badge">${escapeHtml(p.name)} :${p.port}</span>` : '';
-                    }).join(' '));
+        if (filtered.length === 0) {
+            listContainer.innerHTML = `<div class="empty-box py-4">No users found.</div>`;
+        } else {
+            listContainer.innerHTML = filtered.map(u => {
+                const assignedHtml = u.role === 'ADMIN'
+                    ? `<span class="sem-badge badge-ok">All Projects</span>`
+                    : (u.projectIds.length === 0
+                        ? `<span class="sem-badge badge-muted">No projects assigned</span>`
+                        : u.projectIds.map(pid => {
+                            const p = getProjectById(pid);
+                            return p ? `<span class="port-badge">${escapeHtml(p.name)} :${p.port}</span>` : '';
+                        }).join(' '));
 
-            return `
-                <article class="user-card ${state.editingUserId === u.id ? 'selected' : ''}">
-                    <div class="d-flex align-items-center justify-content-between">
-                        <div class="d-flex align-items-center gap-2">
-                            <strong style="font-size:14px;">${escapeHtml(u.username)}</strong>
-                            <span class="role-tag ${u.role === 'ADMIN' ? 'admin' : 'user'}">${u.role}</span>
+                return `
+                    <article class="user-card ${state.editingUserId === u.id ? 'selected' : ''}" data-select-user="${u.id}">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <div class="d-flex align-items-center gap-2">
+                                <strong style="font-size:14px;">${escapeHtml(u.username)}</strong>
+                                <span class="role-tag ${u.role === 'ADMIN' ? 'admin' : 'user'}">${u.role}</span>
+                            </div>
+                            <span class="sem-badge ${u.enabled ? 'badge-ok' : 'badge-stopped'}">${u.enabled ? 'Active' : 'Inactive'}</span>
                         </div>
-                        <span class="sem-badge ${u.enabled ? 'badge-ok' : 'badge-stopped'}">${u.enabled ? 'Active' : 'Inactive'}</span>
-                    </div>
-                    <div class="d-flex flex-wrap gap-1 mt-2">
-                        ${assignedHtml}
-                    </div>
-                    <div class="d-flex gap-2 mt-2">
-                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size:12px;" data-edit-user="${u.id}">Edit &amp; Assign Projects</button>
-                        ${u.username !== state.currentUsername
-                            ? `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size:12px;" data-toggle-user="${u.id}">${u.enabled ? 'Disable' : 'Enable'}</button>
-                               <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size:12px;" data-delete-user="${u.id}">Delete</button>`
-                            : ''}
-                    </div>
-                </article>
-            `;
-        }).join('');
+                        <div class="d-flex flex-wrap gap-1 mt-2">
+                            ${assignedHtml}
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
 
         renderUserForm();
     }
 
     function renderUserForm() {
         const editingUser = state.editingUserId ? db.users.find(u => u.id === state.editingUserId) : null;
-        document.getElementById('userFormTitle').textContent = editingUser
-            ? `Edit User: ${editingUser.username}`
-            : 'Add New User';
 
         const nameInput = document.getElementById('userNameInput');
         const passInput = document.getElementById('userPasswordInput');
         const roleSelect = document.getElementById('userRoleSelect');
         const enabledInput = document.getElementById('userEnabledCheckbox');
+        const deleteUserBtn = document.getElementById('deleteUserBtn');
+
+        document.getElementById('userFormError').classList.add('hidden');
 
         if (editingUser) {
+            const isProtected = editingUser.username === 'admin' || editingUser.username === state.currentUsername;
             nameInput.value = editingUser.username;
             nameInput.disabled = editingUser.username === 'admin';
             passInput.value = '';
+            passInput.placeholder = 'Leave blank to keep current password';
             roleSelect.value = editingUser.role;
+            roleSelect.disabled = isProtected;
             enabledInput.checked = editingUser.enabled;
+            enabledInput.disabled = isProtected;
+            deleteUserBtn.classList.toggle('hidden', isProtected);
         } else {
             nameInput.value = '';
             nameInput.disabled = false;
             passInput.value = '';
-            roleSelect.value = 'USER';
+            passInput.placeholder = 'Enter password';
+            roleSelect.value = 'DEVELOPER';
+            roleSelect.disabled = false;
             enabledInput.checked = true;
+            enabledInput.disabled = false;
+            deleteUserBtn.classList.add('hidden');
         }
 
         const selectedIds = editingUser ? editingUser.projectIds : [];
@@ -1505,46 +1511,29 @@
             renderUsersView();
             document.getElementById('userNameInput').focus();
         });
-        document.getElementById('resetUserFormBtn').addEventListener('click', () => {
-            state.editingUserId = null;
-            renderUsersView();
-        });
         document.getElementById('userRoleSelect').addEventListener('change', updateRoleAssignmentNotice);
 
         document.getElementById('userListContainer').addEventListener('click', (e) => {
-            const editBtn = e.target.closest('[data-edit-user]');
-            if (editBtn) {
-                state.editingUserId = parseInt(editBtn.dataset.editUser, 10);
-                renderUsersView();
-                return;
-            }
-            const toggleBtn = e.target.closest('[data-toggle-user]');
-            if (toggleBtn) {
-                const u = db.users.find(x => x.id === parseInt(toggleBtn.dataset.toggleUser, 10));
-                if (u) {
-                    u.enabled = !u.enabled;
-                    renderUsersView();
-                    showToast(`User "${u.username}" ${u.enabled ? 'enabled' : 'disabled'}`);
+            const card = e.target.closest('.user-card[data-select-user]');
+            if (!card) return;
+            state.editingUserId = parseInt(card.dataset.selectUser, 10);
+            renderUsersView();
+        });
+
+        document.getElementById('deleteUserBtn').addEventListener('click', () => {
+            const u = state.editingUserId ? db.users.find(x => x.id === state.editingUserId) : null;
+            if (!u || u.username === state.currentUsername || u.username === 'admin') return;
+            openConfirmModal({
+                title: 'Delete User',
+                message: `Delete user "${u.username}" and remove their project access?`,
+                confirmLabel: 'Delete User',
+                onConfirm: () => {
+                    db.users = db.users.filter(x => x.id !== u.id);
+                    state.editingUserId = null;
+                    renderAll();
+                    showToast(`User "${u.username}" deleted`);
                 }
-                return;
-            }
-            const delBtn = e.target.closest('[data-delete-user]');
-            if (delBtn) {
-                const uid = parseInt(delBtn.dataset.deleteUser, 10);
-                const u = db.users.find(x => x.id === uid);
-                if (!u) return;
-                openConfirmModal({
-                    title: 'Delete User',
-                    message: `Delete user "${u.username}" and remove their project access?`,
-                    confirmLabel: 'Delete User',
-                    onConfirm: () => {
-                        db.users = db.users.filter(x => x.id !== uid);
-                        if (state.editingUserId === uid) state.editingUserId = null;
-                        renderAll();
-                        showToast(`User "${u.username}" deleted`);
-                    }
-                });
-            }
+            });
         });
 
         document.getElementById('userForm').addEventListener('submit', (e) => {
@@ -1574,6 +1563,20 @@
             if (state.editingUserId) {
                 const user = db.users.find(u => u.id === state.editingUserId);
                 if (user) {
+                    const isProtected = user.username === 'admin' || user.username === state.currentUsername;
+                    if (isProtected && (role !== user.role || !enabled)) {
+                        errBox.textContent = 'Default admin or the currently signed-in account cannot be demoted or disabled.';
+                        errBox.classList.remove('hidden');
+                        return;
+                    }
+                    const remainingActiveAdmins = db.users.filter(
+                        u => u.id !== user.id && u.role === 'ADMIN' && u.enabled
+                    ).length;
+                    if (user.role === 'ADMIN' && (role !== 'ADMIN' || !enabled) && remainingActiveAdmins === 0) {
+                        errBox.textContent = 'At least one active ADMIN account is required.';
+                        errBox.classList.remove('hidden');
+                        return;
+                    }
                     user.username = username;
                     user.role = role;
                     user.enabled = enabled;

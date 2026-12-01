@@ -750,13 +750,18 @@ button.user-chip:hover {
 .user-card {
     border: 1px solid var(--border);
     border-radius: 10px;
-    padding: 12px 14px;
+    padding: 11px 13px;
     background: var(--surface);
+    cursor: pointer;
     transition: border-color 0.15s, background-color 0.15s;
+}
+.user-card:hover:not(.selected) {
+    background: var(--surface-subtle);
 }
 .user-card.selected {
     background: var(--accent-soft);
     border-color: var(--brand-accent);
+    box-shadow: inset 3px 0 0 var(--brand-primary);
 }
 
 .assign-tile {

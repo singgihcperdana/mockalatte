@@ -268,19 +268,20 @@
 
         <!-- VIEW 2: USERS & PROJECT ACCESS (ADMIN ONLY) -->
         <div id="usersView" class="workspace-content hidden" style="flex:1; overflow-y:auto;">
-            <div class="d-flex align-items-center justify-content-between mb-3">
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <button type="button" id="backToProjectsBtn" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center justify-content-center" style="width: 30px; height: 30px; padding: 0;" title="Back to Projects" aria-label="Back to Projects">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="15 18 9 12 15 6"/>
+                    </svg>
+                </button>
                 <h1 class="h6 fw-bold mb-0" style="color: var(--brand-primary);">Users &amp; Project Access</h1>
-                <button type="button" id="backToProjectsBtn" class="btn btn-outline-secondary btn-sm">&larr; Back to Projects</button>
             </div>
             <div class="row g-3 align-items-start">
                 <!-- LEFT: USER LIST -->
                 <div class="col-lg-5">
                     <div class="card">
-                        <div class="card-header d-flex align-items-center justify-content-between gap-2 py-3 px-3">
-                            <div>
-                                <h2 class="h6 fw-bold mb-1">Users</h2>
-                                <div class="small text-secondary">Manage developer/QA accounts &amp; assigned projects</div>
-                            </div>
+                        <div class="card-header d-flex align-items-center justify-content-between gap-2 py-2 px-3" style="min-height: 48px;">
+                            <h2 class="h6 fw-bold mb-0">Users</h2>
                             <button type="button" id="newUserBtn" class="btn btn-soft btn-sm">+ New User</button>
                         </div>
                         <div class="p-3 pb-0">
@@ -293,10 +294,6 @@
                 <!-- RIGHT: USER FORM & PROJECT ASSIGNMENT -->
                 <div class="col-lg-7">
                     <div class="card">
-                        <div class="card-header py-3 px-4">
-                            <h2 id="userFormTitle" class="h6 fw-bold mb-1">Add New User</h2>
-                            <div class="small text-secondary">Set role &amp; select projects for team collaboration</div>
-                        </div>
                         <form id="userForm" class="card-body p-4 d-flex flex-column gap-3" novalidate>
                             <div id="userFormError" class="alert alert-coffee-err py-2 px-3 mb-0 small hidden"></div>
 
@@ -307,19 +304,19 @@
                                 </div>
                                 <div class="col-md-6">
                                     <label for="userPasswordInput" class="form-label">Password</label>
-                                    <input id="userPasswordInput" type="password" class="form-control" placeholder="Leave blank to keep current password">
+                                    <input id="userPasswordInput" type="password" class="form-control" placeholder="Enter password">
                                 </div>
                                 <div class="col-md-6">
                                     <label for="userRoleSelect" class="form-label">Role</label>
                                     <select id="userRoleSelect" class="form-select">
-                                        <option value="USER">USER (Mock management only)</option>
+                                        <option value="DEVELOPER">DEVELOPER (Mock management only)</option>
                                         <option value="ADMIN">ADMIN (Full access)</option>
                                     </select>
                                 </div>
                                 <div class="col-md-6 d-flex align-items-end">
                                     <div class="form-check mb-2">
                                         <input id="userEnabledCheckbox" type="checkbox" class="form-check-input" checked>
-                                        <label for="userEnabledCheckbox" class="form-check-label">Account Active (Enabled)</label>
+                                        <label for="userEnabledCheckbox" class="form-check-label">Active</label>
                                     </div>
                                 </div>
                             </div>
@@ -337,9 +334,9 @@
                                 <div id="projectCheckboxGrid" class="row g-2"></div>
                             </div>
 
-                            <div class="border-top pt-3 d-flex gap-2">
+                            <div class="border-top pt-3 d-flex align-items-center justify-content-between gap-2">
                                 <button type="submit" class="btn btn-primary">Save</button>
-                                <button type="button" id="resetUserFormBtn" class="btn btn-outline-secondary">Reset</button>
+                                <button type="button" id="deleteUserBtn" class="btn btn-outline-danger hidden">Delete</button>
                             </div>
                         </form>
                     </div>
@@ -381,7 +378,7 @@
 
                         <div class="form-check">
                             <input id="newProjectEnabledInput" type="checkbox" class="form-check-input" checked>
-                            <label for="newProjectEnabledInput" class="form-check-label">Start WireMock port immediately</label>
+                            <label for="newProjectEnabledInput" class="form-check-label">Active</label>
                         </div>
                     </div>
                     <div class="modal-footer">
