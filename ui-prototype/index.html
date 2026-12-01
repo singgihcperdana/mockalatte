@@ -104,6 +104,7 @@
                                 <span class="mx-1">/</span>
                                 <span id="breadcrumbMockLabel" class="fw-medium text-dark">Get Product List</span>
                             </div>
+                            <span id="detailProjectMockCount" class="port-badge hidden">0 Active Mocks</span>
                             <button type="button" id="wsHeaderNewMockBtn" class="btn btn-soft btn-sm py-1 px-2 hidden" style="font-size: 12px;">+ New Mock</button>
                         </div>
                     </div>
@@ -111,29 +112,16 @@
                     <!-- TAB CONTENT: PROJECT DETAILS -->
                     <div id="wsDetailPane" class="workspace-content hidden">
                         <div class="card">
-                            <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2 py-3 px-4">
-                                <div>
-                                    <h2 id="detailProjectHeading" class="h6 fw-bold mb-1">Project Details: product</h2>
-                                    <div id="detailProjectBaseUrl" class="small text-secondary">
-                                        Endpoint base URL: <code>http://localhost:9001</code>
-                                    </div>
-                                </div>
-                                <span id="detailProjectMockCount" class="port-badge">0 Mocks</span>
-                            </div>
-
                             <form id="detailProjectForm" class="card-body p-4 d-flex flex-column gap-3" novalidate>
                                 <div id="detailProjectError" class="alert alert-coffee-err py-2 px-3 mb-0 small hidden"></div>
-                                <div id="detailUserReadonlyNotice" class="alert alert-coffee-info py-2 px-3 mb-0 small hidden">
-                                    Read-only mode — only <strong>ADMIN</strong> users can change project name, port, and server status.
-                                </div>
 
                                 <div class="row g-3">
                                     <div class="col-md-6">
-                                        <label for="detailProjectNameInput" class="form-label">Project Name</label>
+                                        <label for="detailProjectNameInput" class="form-label">Name</label>
                                         <input id="detailProjectNameInput" type="text" class="form-control" placeholder="e.g. product" required>
                                     </div>
                                     <div class="col-md-6">
-                                        <label for="detailProjectPortInput" class="form-label">WireMock Port</label>
+                                        <label for="detailProjectPortInput" class="form-label">Port</label>
                                         <div class="input-group">
                                             <input id="detailProjectPortInput" type="number" class="form-control" min="1024" max="65535" required>
                                             <button type="button" id="detailTestPortBtn" class="btn btn-soft btn-sm">Test Connection</button>
@@ -141,15 +129,13 @@
                                         <div id="detailPortCheckResult" class="alert py-2 px-3 mt-2 mb-0 small hidden"></div>
                                     </div>
                                     <div class="col-12">
-                                        <label for="detailProjectDescInput" class="form-label">Project Description</label>
+                                        <label for="detailProjectDescInput" class="form-label">Description</label>
                                         <input id="detailProjectDescInput" type="text" class="form-control" placeholder="Describe the mocked service">
                                     </div>
                                     <div class="col-12">
                                         <div class="form-check">
                                             <input id="detailProjectEnabledInput" type="checkbox" class="form-check-input">
-                                            <label for="detailProjectEnabledInput" class="form-check-label">
-                                                Project Active (WireMock server is running on this port)
-                                            </label>
+                                            <label for="detailProjectEnabledInput" class="form-check-label">Active</label>
                                         </div>
                                     </div>
                                 </div>
@@ -160,11 +146,8 @@
                                 </div>
 
                                 <div id="adminProjectActions" class="d-flex align-items-center justify-content-between flex-wrap gap-2 border-top pt-3">
-                                    <div class="d-flex gap-2">
-                                        <button type="submit" class="btn btn-primary">Save Changes</button>
-                                        <button type="button" id="toggleProjectBtn" class="btn btn-outline-secondary">Disable Port</button>
-                                    </div>
-                                    <button type="button" id="deleteProjectBtn" class="btn btn-outline-danger">Delete Project</button>
+                                    <button type="submit" class="btn btn-primary">Save</button>
+                                    <button type="button" id="deleteProjectBtn" class="btn btn-outline-danger">Delete</button>
                                 </div>
                             </form>
                         </div>
@@ -173,13 +156,8 @@
                     <!-- TAB CONTENT: MOCK EDITOR -->
                     <div id="wsEditorPane" class="workspace-content">
                         <div class="card">
-                            <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2 py-3 px-4">
-                                <div>
-                                    <h2 id="editorHeading" class="h6 fw-bold mb-1">Edit Mock: Get Product List</h2>
-                                    <div id="editorSubheading" class="small text-secondary">
-                                        Project <strong>product (:9001)</strong> · Live sync to WireMock
-                                    </div>
-                                </div>
+                            <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 px-4">
+                                <h2 id="editorHeading" class="h6 fw-bold mb-0">Edit Mock: Get Product List</h2>
                                 <div class="d-flex align-items-center gap-2">
                                     <button type="button" id="createNewMockTopBtn" class="btn btn-soft btn-sm">+ New Mock</button>
                                 </div>
@@ -234,7 +212,7 @@
                                     <div class="col-12">
                                         <div class="form-check">
                                             <input id="mockEnabledCheckbox" type="checkbox" class="form-check-input" checked>
-                                            <label for="mockEnabledCheckbox" class="form-check-label">Enable this mock on WireMock server</label>
+                                            <label for="mockEnabledCheckbox" class="form-check-label">Active</label>
                                         </div>
                                     </div>
                                 </div>
@@ -252,21 +230,21 @@
                                 </div>
 
                                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 border-top pt-3">
-                                    <div class="d-flex gap-2">
-                                        <button type="submit" class="btn btn-primary">Save Mock</button>
-                                        <button type="button" id="resetMockBtn" class="btn btn-outline-secondary">Reset Form</button>
-                                    </div>
-                                    <div id="editOnlyActions" class="d-flex gap-2">
-                                        <button type="button" id="toggleSingleMockBtn" class="btn btn-outline-secondary btn-sm">Disable</button>
-                                        <button type="button" id="deleteSingleMockBtn" class="btn btn-outline-danger btn-sm">Delete Mock</button>
-                                    </div>
+                                    <button type="submit" class="btn btn-primary">Save</button>
+                                    <button type="button" id="deleteSingleMockBtn" class="btn btn-outline-danger">Delete</button>
                                 </div>
                             </form>
                         </div>
                     </div>
 
                     <!-- TAB CONTENT: REQUEST LOGS -->
-                    <div id="wsLogsPane" class="workspace-content hidden">
+                    <div id="wsLogsPane" class="workspace-content position-relative hidden">
+                        <div id="logsLoadingOverlay" class="logs-loading-overlay hidden" role="status" aria-live="polite">
+                            <div class="logs-loading-box">
+                                <span class="spinner-border spinner-border-sm" style="color: var(--brand-primary);" aria-hidden="true"></span>
+                                <span>Loading request logs...</span>
+                            </div>
+                        </div>
                         <div class="d-flex flex-column gap-3">
                             <div class="card">
                                 <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 px-3">
@@ -281,7 +259,6 @@
                                             <label for="autoRefreshLogsCheckbox" class="form-check-label small fw-medium">Auto-refresh (3s)</label>
                                         </div>
                                         <button type="button" id="refreshLogsBtn" class="btn btn-outline-secondary btn-sm">Refresh</button>
-                                        <button type="button" id="simulateTrafficBtn" class="btn btn-soft btn-sm">+ Simulate Incoming Request</button>
                                         <button type="button" id="clearLogsBtn" class="btn btn-outline-danger btn-sm">Clear Logs</button>
                                     </div>
                                 </div>
@@ -362,7 +339,7 @@
                             </div>
 
                             <div class="border-top pt-3 d-flex gap-2">
-                                <button type="submit" class="btn btn-primary">Save User</button>
+                                <button type="submit" class="btn btn-primary">Save</button>
                                 <button type="button" id="resetUserFormBtn" class="btn btn-outline-secondary">Reset</button>
                             </div>
                         </form>
@@ -385,12 +362,12 @@
                         <div id="newProjectError" class="alert alert-coffee-err py-2 px-3 mb-0 small hidden"></div>
 
                         <div>
-                            <label for="newProjectNameInput" class="form-label">Project Name (Mocked Service)</label>
+                            <label for="newProjectNameInput" class="form-label">Project</label>
                             <input id="newProjectNameInput" type="text" class="form-control" placeholder="e.g. payment" required>
                         </div>
 
                         <div>
-                            <label for="newProjectPortInput" class="form-label">WireMock Port</label>
+                            <label for="newProjectPortInput" class="form-label">Port</label>
                             <div class="input-group">
                                 <input id="newProjectPortInput" type="number" class="form-control" min="1024" max="65535" placeholder="e.g. 9004" required>
                                 <button type="button" id="testPortConnectionBtn" class="btn btn-soft btn-sm">Test Connection</button>
@@ -434,7 +411,7 @@
         </div>
     </div>
 
-    <!-- BOOTSTRAP TOAST CONTAINER (TOP-RIGHT, AUTO-HIDE 5s) -->
+    <!-- BOOTSTRAP TOAST CONTAINER (TOP-RIGHT, AUTO-HIDE 3s) -->
     <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1090;">
         <div id="appToast" class="toast toast-coffee align-items-center border-0" role="alert" aria-live="assertive" aria-atomic="true">
             <div class="d-flex">

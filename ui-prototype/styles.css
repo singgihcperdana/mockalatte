@@ -582,6 +582,32 @@ code {
     padding: 16px 22px 28px;
 }
 
+.logs-loading-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    background: rgba(250, 248, 246, 0.78);
+    backdrop-filter: blur(1.5px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: wait;
+}
+
+.logs-loading-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 20px;
+    box-shadow: 0 8px 24px rgba(73, 23, 1, 0.12);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--brand-primary);
+    font-weight: 600;
+    font-size: 13px;
+}
+
 /* ==================== SEMANTIC BADGES & METHOD PILLS ==================== */
 .sem-badge {
     display: inline-flex;

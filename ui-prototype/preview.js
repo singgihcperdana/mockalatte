@@ -305,7 +305,7 @@
         toastEl.className = isError
             ? 'toast toast-coffee error align-items-center border-0'
             : 'toast toast-coffee align-items-center border-0';
-        bootstrap.Toast.getOrCreateInstance(toastEl, { delay: 5000 }).show();
+        bootstrap.Toast.getOrCreateInstance(toastEl, { delay: 3000 }).show();
     }
 
     let pendingConfirmAction = null;
@@ -397,7 +397,7 @@
                                 </div>
                                 <div class="tree-mock-url">${escapeHtml(s.urlPattern)}</div>
                             </div>
-                            <span class="onoff-pill ${s.enabled ? 'on' : 'off'}">${s.enabled ? 'ON' : 'OFF'}</span>
+                            <span class="onoff-pill ${s.enabled ? 'on' : 'off'}">${s.enabled ? 'Active' : 'Inactive'}</span>
                         </div>
                     `;
                 }).join('');
@@ -475,6 +475,7 @@
         document.getElementById('wsDetailTabItem').classList.toggle('hidden', !isProjectCtx);
         document.getElementById('wsEditorTabItem').classList.toggle('hidden', isProjectCtx);
         document.getElementById('wsLogsTabItem').classList.toggle('hidden', !showLogsTab);
+        document.getElementById('detailProjectMockCount').classList.toggle('hidden', !isProjectCtx);
         document.getElementById('wsHeaderNewMockBtn').classList.toggle('hidden', !isProjectCtx);
 
         const breadcrumb = document.getElementById('wsBreadcrumb');
@@ -512,9 +513,6 @@
         const stubCount = db.stubs.filter(s => s.projectId === proj.id).length;
         const activeStubCount = db.stubs.filter(s => s.projectId === proj.id && s.enabled).length;
 
-        document.getElementById('detailProjectHeading').textContent = `Project Details: ${proj.name}`;
-        document.getElementById('detailProjectBaseUrl').innerHTML =
-            `Endpoint base URL: <code>http://localhost:${proj.port}</code>`;
         document.getElementById('detailProjectMockCount').textContent = `${activeStubCount}/${stubCount} Active Mocks`;
 
         const nameInput = document.getElementById('detailProjectNameInput');
@@ -534,8 +532,6 @@
         enabledInput.disabled = !admin;
         document.getElementById('detailTestPortBtn').classList.toggle('hidden', !admin);
         document.getElementById('adminProjectActions').classList.toggle('hidden', !admin);
-        document.getElementById('detailUserReadonlyNotice').classList.toggle('hidden', admin);
-        document.getElementById('toggleProjectBtn').textContent = proj.enabled ? 'Disable Port' : 'Enable Port';
         document.getElementById('detailProjectError').classList.add('hidden');
         document.getElementById('detailPortCheckResult').className = 'alert hidden';
 
@@ -581,11 +577,8 @@
         try {
             if (stub) {
                 document.getElementById('editorHeading').textContent = `Edit Mock: ${stub.name}`;
-                document.getElementById('editorSubheading').innerHTML =
-                    `Project <strong>${escapeHtml(proj.name)} (:${proj.port})</strong> · Live sync to WireMock`;
                 document.getElementById('createNewMockTopBtn').classList.remove('hidden');
-                document.getElementById('editOnlyActions').classList.remove('hidden');
-                document.getElementById('toggleSingleMockBtn').textContent = stub.enabled ? 'Disable' : 'Enable';
+                document.getElementById('deleteSingleMockBtn').classList.remove('hidden');
 
                 document.getElementById('mockNameInput').value = stub.name;
                 document.getElementById('mockPriorityInput').value = stub.priority;
@@ -598,10 +591,8 @@
                 document.getElementById('mockJsonTextarea').value = stub.mappingJson;
             } else {
                 document.getElementById('editorHeading').textContent = `New Mock in ${proj.name}`;
-                document.getElementById('editorSubheading').innerHTML =
-                    `Create a new stub for project <strong>${escapeHtml(proj.name)} (:${proj.port})</strong>`;
                 document.getElementById('createNewMockTopBtn').classList.add('hidden');
-                document.getElementById('editOnlyActions').classList.add('hidden');
+                document.getElementById('deleteSingleMockBtn').classList.add('hidden');
 
                 document.getElementById('mockNameInput').value = 'New Mock Endpoint';
                 document.getElementById('mockPriorityInput').value = 1;
@@ -852,11 +843,7 @@
 
         const container = document.getElementById('logListContainer');
         if (logs.length === 0) {
-            container.innerHTML = `
-                <div class="empty-box">
-                    <p style="margin:0 0 6px;"><strong>No request logs yet</strong> for project <code>${escapeHtml(proj.name)}</code>.</p>
-                    <p class="small" style="margin:0;">Click <strong>+ Simulate Incoming Request</strong> above to preview log entries.</p>
-                </div>`;
+            container.innerHTML = `<div class="empty-box">No request logs yet.</div>`;
             return;
         }
 
@@ -1159,7 +1146,7 @@
             const newEnabled = document.getElementById('detailProjectEnabledInput').checked;
 
             if (!newName || !newPort) {
-                errBox.textContent = 'Project Name and WireMock Port are required.';
+                errBox.textContent = 'Project and Port are required.';
                 errBox.classList.remove('hidden');
                 return;
             }
@@ -1185,17 +1172,6 @@
         });
 
         document.getElementById('createNewMockTopBtn').addEventListener('click', openNewMockContext);
-
-        // Admin Project Toggle / Delete
-        document.getElementById('toggleProjectBtn').addEventListener('click', () => {
-            const proj = getProjectById(state.activeProjectId);
-            if (!proj) return;
-            proj.enabled = !proj.enabled;
-            proj.running = proj.enabled;
-            renderSidebarTree();
-            renderWorkspace();
-            showToast(`Project ${proj.name} (:${proj.port}) ${proj.running ? 'enabled' : 'disabled'}`);
-        });
 
         document.getElementById('confirmModalOkBtn').addEventListener('click', () => {
             bootstrap.Modal.getOrCreateInstance(document.getElementById('confirmModal')).hide();
@@ -1256,8 +1232,6 @@
                 setJsonValidUI(false, 'Unable to format JSON: ' + err.message);
             }
         });
-
-        document.getElementById('resetMockBtn').addEventListener('click', () => renderMockEditor());
 
         document.getElementById('mockForm').addEventListener('submit', (e) => {
             e.preventDefault();
@@ -1322,15 +1296,6 @@
             renderWorkspace();
         });
 
-        document.getElementById('toggleSingleMockBtn').addEventListener('click', () => {
-            const stub = db.stubs.find(s => s.id === state.editingStubId);
-            if (!stub) return;
-            stub.enabled = !stub.enabled;
-            renderSidebarTree();
-            renderWorkspace();
-            showToast(`Mock "${stub.name}" ${stub.enabled ? 'enabled' : 'disabled'}`);
-        });
-
         document.getElementById('deleteSingleMockBtn').addEventListener('click', () => {
             const stub = db.stubs.find(s => s.id === state.editingStubId);
             if (!stub) return;
@@ -1353,25 +1318,44 @@
 
         // Logs Events
         let autoRefreshTimer = null;
+        let isRefreshingLogs = false;
         const autoRefreshCb = document.getElementById('autoRefreshLogsCheckbox');
         const refreshLogsBtn = document.getElementById('refreshLogsBtn');
+        const logsOverlay = document.getElementById('logsLoadingOverlay');
+
+        function triggerLogsRefresh(isManual = false) {
+            if (isRefreshingLogs || state.activeWsTab !== 'logs') return;
+            isRefreshingLogs = true;
+            logsOverlay.classList.remove('hidden');
+            refreshLogsBtn.disabled = true;
+
+            setTimeout(() => {
+                renderRequestLogs();
+                logsOverlay.classList.add('hidden');
+                refreshLogsBtn.disabled = autoRefreshCb.checked;
+                isRefreshingLogs = false;
+                if (isManual) {
+                    showToast('Request logs refreshed');
+                }
+            }, 450);
+        }
 
         autoRefreshCb.addEventListener('change', () => {
             clearInterval(autoRefreshTimer);
             autoRefreshTimer = null;
-            refreshLogsBtn.disabled = autoRefreshCb.checked;
+            refreshLogsBtn.disabled = autoRefreshCb.checked || isRefreshingLogs;
             if (autoRefreshCb.checked) {
+                triggerLogsRefresh(false);
                 autoRefreshTimer = setInterval(() => {
                     if (state.activeWsTab === 'logs') {
-                        renderRequestLogs();
+                        triggerLogsRefresh(false);
                     }
                 }, 3000);
             }
         });
 
         refreshLogsBtn.addEventListener('click', () => {
-            renderRequestLogs();
-            showToast('Request logs refreshed');
+            triggerLogsRefresh(true);
         });
 
         document.getElementById('logFilterSelect').addEventListener('change', (e) => {
@@ -1411,33 +1395,6 @@
                     showToast(`Request logs for "${proj.name}" cleared`);
                 }
             });
-        });
-        document.getElementById('simulateTrafficBtn').addEventListener('click', () => {
-            const proj = getProjectById(state.activeProjectId);
-            if (!proj) return;
-            const currentStub = (state.contextLevel === 'mock' && state.editingStubId)
-                ? db.stubs.find(s => s.id === state.editingStubId && s.enabled)
-                : null;
-            const stubs = db.stubs.filter(s => s.projectId === proj.id && s.enabled);
-            const hit = currentStub || (stubs.length > 0 ? stubs[0] : null);
-            const now = new Date().toTimeString().slice(0, 8);
-            db.logs[proj.id] = db.logs[proj.id] || [];
-            db.logs[proj.id].unshift({
-                id: 'log-' + Date.now(),
-                time: now,
-                method: hit ? hit.method : 'GET',
-                url: hit ? hit.urlPattern : `/api/v1/${proj.name}/ping`,
-                matched: Boolean(hit),
-                matchedStubId: hit ? hit.id : null,
-                matchedName: hit ? hit.name : null,
-                status: hit ? hit.statusCode : 404,
-                reqHeaders: { Accept: ['application/json'] },
-                reqBody: '',
-                respHeaders: { 'Content-Type': ['application/json'] },
-                respBody: hit ? '{"simulated":true}' : 'Request was not matched'
-            });
-            renderWorkspace();
-            showToast(`Simulated incoming request on :${proj.port}`);
         });
 
         // New Project Modal (Bootstrap Modal)
@@ -1481,7 +1438,7 @@
             const enabled = document.getElementById('newProjectEnabledInput').checked;
 
             if (!name || !port) {
-                errBox.textContent = 'Project Name and Port are required.';
+                errBox.textContent = 'Project and Port are required.';
                 errBox.classList.remove('hidden');
                 return;
             }
