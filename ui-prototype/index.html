@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mockalatte — API Mock Server Manager (UI Prototype)</title>
+    <link rel="stylesheet" href="./vendor/bootstrap/bootstrap.min.css">
+    <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+    <div class="app-shell">
+        <!-- TOP BAR -->
+        <header class="topbar navbar navbar-expand-lg px-3 py-1">
+            <div class="d-flex align-items-center gap-3 flex-wrap">
+                <a href="./index.html" class="d-flex align-items-center text-decoration-none">
+                    <img src="./assets/logo-horizontal.png" alt="Mockalatte" style="height: 50px; width: auto; display: block;">
+                </a>
+
+                <div class="topbar-divider d-none d-md-block"></div>
+
+                <ul class="nav nav-pills gap-1">
+                    <li class="nav-item">
+                        <button type="button" id="navProjectsBtn" class="nav-link active">Mock Workspace</button>
+                    </li>
+                    <li class="nav-item">
+                        <button type="button" id="navUsersBtn" class="nav-link">Users &amp; Project Access</button>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="d-flex align-items-center gap-2 ms-auto flex-wrap">
+                <div class="role-sim-box d-flex align-items-center gap-2" title="Simulate signing in as another user (prototype only)">
+                    <span class="small fw-semibold text-secondary text-nowrap">Simulate User:</span>
+                    <select id="simUserSelect" class="form-select form-select-sm fw-semibold" style="width: auto;"></select>
+                </div>
+
+                <span id="currentUserChip" class="user-chip"></span>
+                <a href="./login.html" class="btn btn-outline-secondary btn-sm">Login Page</a>
+            </div>
+        </header>
+
+        <!-- VIEW 1: MOCK WORKSPACE (SIDEBAR TREE + MAIN PANEL) -->
+        <div id="workspaceView" class="workspace-body">
+            <!-- LEFT SIDEBAR TREE -->
+            <aside class="sidebar">
+                <div class="sidebar-header d-flex flex-column gap-2">
+                    <div class="d-flex align-items-center justify-content-between gap-2">
+                        <span class="sidebar-title">Projects</span>
+                        <button type="button" id="openNewProjectBtn" class="btn btn-primary btn-sm py-1 px-2" style="font-size: 12px;">
+                            + New Project
+                        </button>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2">
+                        <input id="treeSearchInput" type="search" class="form-control form-control-sm" placeholder="Search project, mock, or URL...">
+                        <div class="dropdown flex-shrink-0">
+                            <button id="treeFilterBtn" type="button" class="btn btn-outline-secondary btn-sm d-flex align-items-center justify-content-center position-relative" style="height: 31px; width: 32px; padding: 0;" data-bs-toggle="dropdown" aria-expanded="false" title="Filter mock status (All)">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+                                </svg>
+                                <span id="treeFilterDot" class="position-absolute top-0 start-100 translate-middle p-1 rounded-circle hidden" style="background: var(--brand-primary);"></span>
+                            </button>
+                            <ul id="treeFilterMenu" class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 140px; font-size: 13px;">
+                                <li><button type="button" class="dropdown-item active" data-filter="all">All</button></li>
+                                <li><button type="button" class="dropdown-item" data-filter="enabled">Active</button></li>
+                                <li><button type="button" class="dropdown-item" data-filter="disabled">Inactive</button></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="projectTreeContainer" class="tree-container"></div>
+            </aside>
+
+            <!-- RIGHT WORKSPACE -->
+            <main class="main-panel">
+                <div id="emptyProjectWorkspace" class="workspace-content hidden">
+                    <div class="empty-box mx-auto mt-5" style="max-width: 520px;">
+                        <h2 class="h5 fw-bold text-dark">No Accessible Projects Yet</h2>
+                        <p id="emptyProjectMsg" class="text-secondary mb-0"></p>
+                    </div>
+                </div>
+
+                <div id="activeProjectWorkspace" class="d-flex flex-column flex-grow-1 min-vh-0" style="min-height:0;">
+                    <!-- WORKSPACE TABS -->
+                    <div class="workspace-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+                        <ul class="nav nav-tabs ws-tabs">
+                            <li id="wsDetailTabItem" class="nav-item hidden">
+                                <button type="button" class="nav-link" data-ws-tab="detail">Project Details</button>
+                            </li>
+                            <li id="wsEditorTabItem" class="nav-item">
+                                <button type="button" class="nav-link active" data-ws-tab="editor">Mock Editor</button>
+                            </li>
+                            <li id="wsLogsTabItem" class="nav-item">
+                                <button type="button" class="nav-link" data-ws-tab="logs">
+                                    Request Logs <span id="logsCountChip" class="count-chip ms-1">0</span>
+                                </button>
+                            </li>
+                        </ul>
+
+                        <div class="d-flex align-items-center gap-2 pb-1">
+                            <div id="wsBreadcrumb" class="small text-secondary hidden">
+                                <button type="button" id="breadcrumbProjectBtn" class="btn btn-link btn-sm p-0 fw-semibold text-decoration-none align-baseline" style="color: var(--brand-primary); font-size: 12.5px;">product (:9001)</button>
+                                <span class="mx-1">/</span>
+                                <span id="breadcrumbMockLabel" class="fw-medium text-dark">Get Product List</span>
+                            </div>
+                            <button type="button" id="wsHeaderNewMockBtn" class="btn btn-soft btn-sm py-1 px-2 hidden" style="font-size: 12px;">+ New Mock</button>
+                        </div>
+                    </div>
+
+                    <!-- TAB CONTENT: PROJECT DETAILS -->
+                    <div id="wsDetailPane" class="workspace-content hidden">
+                        <div class="card">
+                            <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2 py-3 px-4">
+                                <div>
+                                    <h2 id="detailProjectHeading" class="h6 fw-bold mb-1">Project Details: product</h2>
+                                    <div id="detailProjectBaseUrl" class="small text-secondary">
+                                        Endpoint base URL: <code>http://localhost:9001</code>
+                                    </div>
+                                </div>
+                                <span id="detailProjectMockCount" class="port-badge">0 Mocks</span>
+                            </div>
+
+                            <form id="detailProjectForm" class="card-body p-4 d-flex flex-column gap-3" novalidate>
+                                <div id="detailProjectError" class="alert alert-coffee-err py-2 px-3 mb-0 small hidden"></div>
+                                <div id="detailUserReadonlyNotice" class="alert alert-coffee-info py-2 px-3 mb-0 small hidden">
+                                    Read-only mode — only <strong>ADMIN</strong> users can change project name, port, and server status.
+                                </div>
+
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label for="detailProjectNameInput" class="form-label">Project Name</label>
+                                        <input id="detailProjectNameInput" type="text" class="form-control" placeholder="e.g. product" required>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="detailProjectPortInput" class="form-label">WireMock Port</label>
+                                        <div class="input-group">
+                                            <input id="detailProjectPortInput" type="number" class="form-control" min="1024" max="65535" required>
+                                            <button type="button" id="detailTestPortBtn" class="btn btn-soft btn-sm">Test Connection</button>
+                                        </div>
+                                        <div id="detailPortCheckResult" class="alert py-2 px-3 mt-2 mb-0 small hidden"></div>
+                                    </div>
+                                    <div class="col-12">
+                                        <label for="detailProjectDescInput" class="form-label">Project Description</label>
+                                        <input id="detailProjectDescInput" type="text" class="form-control" placeholder="Describe the mocked service">
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="form-check">
+                                            <input id="detailProjectEnabledInput" type="checkbox" class="form-check-input">
+                                            <label for="detailProjectEnabledInput" class="form-check-label">
+                                                Project Active (WireMock server is running on this port)
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div class="form-label mb-2">Team Assigned to This Project</div>
+                                    <div id="detailAssignedUsersRow" class="d-flex flex-wrap gap-2"></div>
+                                </div>
+
+                                <div id="adminProjectActions" class="d-flex align-items-center justify-content-between flex-wrap gap-2 border-top pt-3">
+                                    <div class="d-flex gap-2">
+                                        <button type="submit" class="btn btn-primary">Save Changes</button>
+                                        <button type="button" id="toggleProjectBtn" class="btn btn-outline-secondary">Disable Port</button>
+                                    </div>
+                                    <button type="button" id="deleteProjectBtn" class="btn btn-outline-danger">Delete Project</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- TAB CONTENT: MOCK EDITOR -->
+                    <div id="wsEditorPane" class="workspace-content">
+                        <div class="card">
+                            <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2 py-3 px-4">
+                                <div>
+                                    <h2 id="editorHeading" class="h6 fw-bold mb-1">Edit Mock: Get Product List</h2>
+                                    <div id="editorSubheading" class="small text-secondary">
+                                        Project <strong>product (:9001)</strong> · Live sync to WireMock
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <button type="button" id="createNewMockTopBtn" class="btn btn-soft btn-sm">+ New Mock</button>
+                                </div>
+                            </div>
+
+                            <form id="mockForm" class="card-body p-4 d-flex flex-column gap-3" novalidate>
+                                <div id="mockFormError" class="alert alert-coffee-err py-2 px-3 mb-0 small hidden"></div>
+
+                                <div class="row g-3">
+                                    <div class="col-md-9">
+                                        <label for="mockNameInput" class="form-label">Mock Name</label>
+                                        <input id="mockNameInput" type="text" class="form-control" placeholder="e.g. Get Product Detail" required>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label for="mockPriorityInput" class="form-label">Priority</label>
+                                        <input id="mockPriorityInput" type="number" class="form-control" min="1" value="1">
+                                    </div>
+
+                                    <div class="col-md-4">
+                                        <label for="mockMethodSelect" class="form-label">HTTP Method</label>
+                                        <select id="mockMethodSelect" class="form-select">
+                                            <option value="GET">GET</option>
+                                            <option value="POST">POST</option>
+                                            <option value="PUT">PUT</option>
+                                            <option value="PATCH">PATCH</option>
+                                            <option value="DELETE">DELETE</option>
+                                            <option value="ANY">ANY</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="mockMatchTypeSelect" class="form-label">URL Match Type</label>
+                                        <select id="mockMatchTypeSelect" class="form-select">
+                                            <option value="urlPath">urlPath</option>
+                                            <option value="urlPathPattern">urlPathPattern</option>
+                                            <option value="url">url</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="mockStatusInput" class="form-label">HTTP Status</label>
+                                        <input id="mockStatusInput" type="number" class="form-control" min="100" max="599" value="200">
+                                    </div>
+
+                                    <div class="col-md-8">
+                                        <label for="mockUrlInput" class="form-label">Endpoint URL</label>
+                                        <input id="mockUrlInput" type="text" class="form-control" placeholder="/api/v1/products">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="mockDelayInput" class="form-label">Fixed Delay (ms)</label>
+                                        <input id="mockDelayInput" type="number" class="form-control" min="0" value="0">
+                                    </div>
+
+                                    <div class="col-12">
+                                        <div class="form-check">
+                                            <input id="mockEnabledCheckbox" type="checkbox" class="form-check-input" checked>
+                                            <label for="mockEnabledCheckbox" class="form-check-label">Enable this mock on WireMock server</label>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <label for="mockJsonTextarea" class="form-label mb-0">Mapping JSON (Two-Way Sync)</label>
+                                            <span id="jsonStatusBadge" class="sem-badge badge-ok">JSON Valid</span>
+                                        </div>
+                                        <button type="button" id="formatJsonBtn" class="btn btn-outline-secondary btn-sm py-1 px-2" style="font-size: 12px;">Format JSON</button>
+                                    </div>
+                                    <textarea id="mockJsonTextarea" class="form-control json-editor" spellcheck="false"></textarea>
+                                    <div id="jsonSyntaxError" class="small mt-1 hidden" style="color: var(--sem-red-text);"></div>
+                                </div>
+
+                                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 border-top pt-3">
+                                    <div class="d-flex gap-2">
+                                        <button type="submit" class="btn btn-primary">Save Mock</button>
+                                        <button type="button" id="resetMockBtn" class="btn btn-outline-secondary">Reset Form</button>
+                                    </div>
+                                    <div id="editOnlyActions" class="d-flex gap-2">
+                                        <button type="button" id="toggleSingleMockBtn" class="btn btn-outline-secondary btn-sm">Disable</button>
+                                        <button type="button" id="deleteSingleMockBtn" class="btn btn-outline-danger btn-sm">Delete Mock</button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- TAB CONTENT: REQUEST LOGS -->
+                    <div id="wsLogsPane" class="workspace-content hidden">
+                        <div class="d-flex flex-column gap-3">
+                            <div class="card">
+                                <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 px-3">
+                                    <select id="logFilterSelect" class="form-select form-select-sm" style="width: auto;">
+                                        <option value="all">All Requests</option>
+                                        <option value="matched">Matched Only</option>
+                                        <option value="unmatched">Unmatched Only</option>
+                                    </select>
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <div class="form-check form-check-inline mb-0 me-1">
+                                            <input id="autoRefreshLogsCheckbox" type="checkbox" class="form-check-input">
+                                            <label for="autoRefreshLogsCheckbox" class="form-check-label small fw-medium">Auto-refresh (3s)</label>
+                                        </div>
+                                        <button type="button" id="refreshLogsBtn" class="btn btn-outline-secondary btn-sm">Refresh</button>
+                                        <button type="button" id="simulateTrafficBtn" class="btn btn-soft btn-sm">+ Simulate Incoming Request</button>
+                                        <button type="button" id="clearLogsBtn" class="btn btn-outline-danger btn-sm">Clear Logs</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="logListContainer" class="d-flex flex-column gap-2"></div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <!-- VIEW 2: USERS & PROJECT ACCESS (ADMIN ONLY) -->
+        <div id="usersView" class="workspace-content hidden" style="flex:1; overflow-y:auto;">
+            <div class="row g-3 align-items-start">
+                <!-- LEFT: USER LIST -->
+                <div class="col-lg-5">
+                    <div class="card">
+                        <div class="card-header d-flex align-items-center justify-content-between gap-2 py-3 px-3">
+                            <div>
+                                <h2 class="h6 fw-bold mb-1">Users</h2>
+                                <div class="small text-secondary">Manage developer/QA accounts &amp; assigned projects</div>
+                            </div>
+                            <button type="button" id="newUserBtn" class="btn btn-soft btn-sm">+ New User</button>
+                        </div>
+                        <div class="p-3 pb-0">
+                            <input id="userSearchInput" type="search" class="form-control form-control-sm" placeholder="Search username...">
+                        </div>
+                        <div id="userListContainer" class="p-3 d-flex flex-column gap-2"></div>
+                    </div>
+                </div>
+
+                <!-- RIGHT: USER FORM & PROJECT ASSIGNMENT -->
+                <div class="col-lg-7">
+                    <div class="card">
+                        <div class="card-header py-3 px-4">
+                            <h2 id="userFormTitle" class="h6 fw-bold mb-1">Add New User</h2>
+                            <div class="small text-secondary">Set role &amp; select projects for team collaboration</div>
+                        </div>
+                        <form id="userForm" class="card-body p-4 d-flex flex-column gap-3" novalidate>
+                            <div id="userFormError" class="alert alert-coffee-err py-2 px-3 mb-0 small hidden"></div>
+
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label for="userNameInput" class="form-label">Username</label>
+                                    <input id="userNameInput" type="text" class="form-control" placeholder="e.g. singgih" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="userPasswordInput" class="form-label">Password</label>
+                                    <input id="userPasswordInput" type="password" class="form-control" placeholder="Leave blank to keep current password">
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="userRoleSelect" class="form-label">Role</label>
+                                    <select id="userRoleSelect" class="form-select">
+                                        <option value="USER">USER (Mock management only)</option>
+                                        <option value="ADMIN">ADMIN (Full access)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 d-flex align-items-end">
+                                    <div class="form-check mb-2">
+                                        <input id="userEnabledCheckbox" type="checkbox" class="form-check-input" checked>
+                                        <label for="userEnabledCheckbox" class="form-check-label">Account Active (Enabled)</label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <span class="form-label mb-0">Assign Project Access</span>
+                                    <span class="small text-secondary">Users only see checked projects</span>
+                                </div>
+
+                                <div id="adminAllAccessNotice" class="alert alert-coffee-info py-2 px-3 mb-0 small hidden">
+                                    <strong>ADMIN</strong> role automatically has full access to all projects and user management.
+                                </div>
+
+                                <div id="projectCheckboxGrid" class="row g-2"></div>
+                            </div>
+
+                            <div class="border-top pt-3 d-flex gap-2">
+                                <button type="submit" class="btn btn-primary">Save User</button>
+                                <button type="button" id="resetUserFormBtn" class="btn btn-outline-secondary">Reset</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADD NEW PROJECT MODAL (BOOTSTRAP MODAL) -->
+    <div class="modal fade" id="newProjectModal" tabindex="-1" aria-labelledby="newProjectModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border">
+                <div class="modal-header">
+                    <h2 id="newProjectModalTitle" class="modal-title h6 fw-bold">Add New Project</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form id="newProjectForm" novalidate>
+                    <div class="modal-body d-flex flex-column gap-3">
+                        <div id="newProjectError" class="alert alert-coffee-err py-2 px-3 mb-0 small hidden"></div>
+
+                        <div>
+                            <label for="newProjectNameInput" class="form-label">Project Name (Mocked Service)</label>
+                            <input id="newProjectNameInput" type="text" class="form-control" placeholder="e.g. payment" required>
+                        </div>
+
+                        <div>
+                            <label for="newProjectPortInput" class="form-label">WireMock Port</label>
+                            <div class="input-group">
+                                <input id="newProjectPortInput" type="number" class="form-control" min="1024" max="65535" placeholder="e.g. 9004" required>
+                                <button type="button" id="testPortConnectionBtn" class="btn btn-soft btn-sm">Test Connection</button>
+                            </div>
+                            <div id="portCheckResult" class="alert py-2 px-3 mt-2 mb-0 small hidden"></div>
+                        </div>
+
+                        <div>
+                            <label for="newProjectDescInput" class="form-label">Description (optional)</label>
+                            <input id="newProjectDescInput" type="text" class="form-control" placeholder="Mock API for payment service">
+                        </div>
+
+                        <div class="form-check">
+                            <input id="newProjectEnabledInput" type="checkbox" class="form-check-input" checked>
+                            <label for="newProjectEnabledInput" class="form-check-label">Start WireMock port immediately</label>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Create Project</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- REUSABLE CONFIRMATION MODAL -->
+    <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border">
+                <div class="modal-header">
+                    <h2 id="confirmModalTitle" class="modal-title h6 fw-bold">Confirm Action</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div id="confirmModalMessage" class="modal-body"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" id="confirmModalOkBtn" class="btn btn-danger">Confirm</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BOOTSTRAP TOAST CONTAINER (TOP-RIGHT, AUTO-HIDE 5s) -->
+    <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1090;">
+        <div id="appToast" class="toast toast-coffee align-items-center border-0" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+                <div id="toastBody" class="toast-body fw-semibold"></div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+        </div>
+    </div>
+
+    <script src="./vendor/bootstrap/bootstrap.bundle.min.js"></script>
+    <script src="./preview.js"></script>
+</body>
+</html>

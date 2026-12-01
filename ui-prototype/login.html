@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign In — Mockalatte</title>
+    <link rel="stylesheet" href="./vendor/bootstrap/bootstrap.min.css">
+    <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+    <div class="login-shell d-flex align-items-center justify-content-center p-4">
+        <main class="card login-card border p-4 p-sm-4">
+            <div class="text-center mb-4">
+                <img src="./assets/logo-stacked.png" alt="Mockalatte — Brew your mocks. Serve your APIs." class="img-fluid" style="max-width: 215px;">
+            </div>
+
+            <form id="loginForm" class="d-grid gap-3" novalidate>
+                <div id="loginError" class="alert alert-coffee-err py-2 px-3 mb-0 small hidden" role="alert"></div>
+
+                <div>
+                    <label for="username" class="form-label">Username</label>
+                    <input id="username" type="text" class="form-control" placeholder="Enter username" value="admin" required autofocus>
+                </div>
+
+                <div>
+                    <label for="password" class="form-label">Password</label>
+                    <input id="password" type="password" class="form-control" placeholder="Enter password" value="admin123" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 mt-1">Sign In to Mockalatte</button>
+            </form>
+
+            <div class="border-top mt-4 pt-3">
+                <div class="small text-secondary mb-2">Quick Demo Sign-In (Prototype):</div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm rounded-pill demo-pill" data-user="admin">admin (ADMIN)</button>
+                    <button type="button" class="btn btn-sm rounded-pill demo-pill" data-user="singgih">singgih (USER)</button>
+                    <button type="button" class="btn btn-sm rounded-pill demo-pill" data-user="tono">tono (USER)</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="./vendor/bootstrap/bootstrap.bundle.min.js"></script>
+    <script>
+        (function () {
+            const form = document.getElementById('loginForm');
+            const errBox = document.getElementById('loginError');
+            const userInput = document.getElementById('username');
+            const passInput = document.getElementById('password');
+            const validUsers = ['admin', 'singgih', 'tono'];
+
+            document.querySelectorAll('.demo-pill').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    userInput.value = btn.dataset.user;
+                    passInput.value = 'demo123';
+                    errBox.classList.add('hidden');
+                });
+            });
+
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                errBox.classList.add('hidden');
+                const username = userInput.value.trim().toLowerCase();
+                if (!validUsers.includes(username) || !passInput.value) {
+                    errBox.textContent = 'Unknown demo username (try: admin, singgih, or tono).';
+                    errBox.classList.remove('hidden');
+                    return;
+                }
+                localStorage.setItem('mockalatte_proto_user', username);
+                window.location.href = './index.html';
+            });
+        })();
+    </script>
+</body>
+</html>
