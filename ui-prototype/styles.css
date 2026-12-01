@@ -705,6 +705,15 @@ code {
     color: #fff;
 }
 
+/* JSON Syntax Highlighting (Warm Espresso Terminal) */
+.json-key { color: #E6B17E; }
+.json-str { color: #8CE0B3; }
+.json-num { color: #F6C177; }
+.json-bool { color: #7DD3FC; }
+.json-null { color: #FCA5A5; font-style: italic; }
+.json-punct { color: #A89B91; }
+.json-empty { color: #8E8E8E; font-style: italic; }
+
 /* ==================== USERS & ASSIGNMENT ==================== */
 .user-card {
     border: 1px solid var(--border);

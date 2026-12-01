@@ -727,20 +727,58 @@
     }
 
     function formatBodyForViewer(raw) {
-        if (!raw || !String(raw).trim()) return '(empty)';
+        if (!raw || !String(raw).trim()) return { text: '(empty)', isJson: false, isEmpty: true };
         try {
             const parsed = JSON.parse(raw);
-            return JSON.stringify(parsed, null, 2);
+            return { text: JSON.stringify(parsed, null, 2), isJson: true, isEmpty: false };
         } catch (_) {
-            return String(raw);
+            return { text: String(raw), isJson: false, isEmpty: false };
         }
     }
 
-    function renderCodeBox(content) {
+    function highlightJson(text) {
+        const tokenRegex = /("(?:\\u[a-fA-F0-9]{4}|\\[^u]|[^\\"])*"(?:\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|[{}\[\],:])/g;
+        let result = '';
+        let lastIndex = 0;
+        let match;
+        while ((match = tokenRegex.exec(text)) !== null) {
+            if (match.index > lastIndex) {
+                result += escapeHtml(text.slice(lastIndex, match.index));
+            }
+            const token = match[0];
+            if (token.startsWith('"') && token.endsWith(':')) {
+                const colonIdx = token.lastIndexOf(':');
+                result += `<span class="json-key">${escapeHtml(token.slice(0, colonIdx))}</span><span class="json-punct">${escapeHtml(token.slice(colonIdx))}</span>`;
+            } else if (token.startsWith('"')) {
+                result += `<span class="json-str">${escapeHtml(token)}</span>`;
+            } else if (token === 'true' || token === 'false') {
+                result += `<span class="json-bool">${escapeHtml(token)}</span>`;
+            } else if (token === 'null') {
+                result += `<span class="json-null">${escapeHtml(token)}</span>`;
+            } else if (/^-?\d/.test(token)) {
+                result += `<span class="json-num">${escapeHtml(token)}</span>`;
+            } else {
+                result += `<span class="json-punct">${escapeHtml(token)}</span>`;
+            }
+            lastIndex = tokenRegex.lastIndex;
+        }
+        if (lastIndex < text.length) {
+            result += escapeHtml(text.slice(lastIndex));
+        }
+        return result;
+    }
+
+    function renderCodeBox(input) {
+        const info = typeof input === 'string'
+            ? { text: input, isJson: true, isEmpty: false }
+            : input;
+        const innerHtml = info.isEmpty
+            ? `<span class="json-empty">(empty)</span>`
+            : (info.isJson ? highlightJson(info.text) : escapeHtml(info.text));
         return `
             <div class="code-box">
-                <button type="button" class="code-copy-btn" title="Copy to clipboard">Copy</button>
-                <pre class="code-viewer">${escapeHtml(content)}</pre>
+                ${info.isEmpty ? '' : '<button type="button" class="code-copy-btn" title="Copy to clipboard">Copy</button>'}
+                <pre class="code-viewer">${innerHtml}</pre>
             </div>
         `;
     }
