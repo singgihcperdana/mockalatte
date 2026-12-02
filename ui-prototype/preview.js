@@ -597,13 +597,26 @@
         document.getElementById('wsEditorTabItem').classList.toggle('hidden', isProjectCtx);
         document.getElementById('wsLogsTabItem').classList.toggle('hidden', !showLogsTab);
         document.getElementById('detailProjectMockCount').classList.toggle('hidden', !isProjectCtx);
-        document.getElementById('wsHeaderNewMockBtn').classList.toggle('hidden', !isProjectCtx);
+        document.getElementById('wsHeaderNewMockBtn').classList.toggle('hidden', !isProjectCtx && !currentStub);
 
         const breadcrumb = document.getElementById('wsBreadcrumb');
         breadcrumb.classList.toggle('hidden', isProjectCtx);
         if (!isProjectCtx) {
-            document.getElementById('breadcrumbProjectBtn').textContent = `${proj.name} (:${proj.port})`;
+            document.getElementById('breadcrumbProjectBtn').textContent = proj.name;
             document.getElementById('breadcrumbMockLabel').textContent = currentStub ? currentStub.name : 'New Mock';
+        }
+
+        const baseUrlBtn = document.getElementById('wsBaseUrlCopyBtn');
+        const baseUrlText = document.getElementById('wsBaseUrlText');
+        if (baseUrlBtn && baseUrlText) {
+            const baseUrl = `http://localhost:${proj.port}`;
+            const isRunning = proj.enabled && proj.running;
+            baseUrlText.textContent = baseUrl;
+            baseUrlBtn.dataset.baseUrl = baseUrl;
+            baseUrlBtn.style.opacity = isRunning ? '1' : '0.6';
+            baseUrlBtn.title = isRunning
+                ? `Click to copy Base URL (${baseUrl})`
+                : `Base URL (${baseUrl}) — port stopped. Click to copy`;
         }
 
         if (isProjectCtx && state.activeWsTab === 'editor') {
@@ -697,8 +710,6 @@
         state.syncLock = true;
         try {
             if (stub) {
-                document.getElementById('editorHeading').textContent = `Edit Mock: ${stub.name}`;
-                document.getElementById('createNewMockTopBtn').classList.remove('hidden');
                 document.getElementById('deleteSingleMockBtn').classList.remove('hidden');
 
                 document.getElementById('mockNameInput').value = stub.name;
@@ -713,8 +724,6 @@
                 renderMappingJsonPreview(stub.mappingJson);
                 syncResponseFieldsFromJsonString(stub.mappingJson);
             } else {
-                document.getElementById('editorHeading').textContent = `New Mock in ${proj.name}`;
-                document.getElementById('createNewMockTopBtn').classList.add('hidden');
                 document.getElementById('deleteSingleMockBtn').classList.add('hidden');
 
                 document.getElementById('mockNameInput').value = 'New Mock Endpoint';
@@ -2292,6 +2301,14 @@
 
         document.getElementById('breadcrumbProjectBtn').addEventListener('click', openProjectContext);
         document.getElementById('wsHeaderNewMockBtn').addEventListener('click', openNewMockContext);
+        document.getElementById('wsBaseUrlCopyBtn').addEventListener('click', () => {
+            const btn = document.getElementById('wsBaseUrlCopyBtn');
+            const url = btn.dataset.baseUrl || '';
+            if (!url) return;
+            copyTextToClipboard(url)
+                .then(() => showToast(`Copied Base URL: ${url}`))
+                .catch(() => showToast('Unable to copy Base URL', true));
+        });
 
         // Workspace Tabs
         document.querySelectorAll('[data-ws-tab]').forEach(btn => {
@@ -2355,8 +2372,6 @@
             renderAll();
             showToast(`Project "${proj.name}" (:${proj.port}) saved`);
         });
-
-        document.getElementById('createNewMockTopBtn').addEventListener('click', openNewMockContext);
 
         document.getElementById('confirmModalOkBtn').addEventListener('click', () => {
             bootstrap.Modal.getOrCreateInstance(document.getElementById('confirmModal')).hide();

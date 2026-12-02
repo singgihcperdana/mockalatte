@@ -76,6 +76,13 @@
                 </div>
 
                 <div id="activeProjectWorkspace" class="d-flex flex-column flex-grow-1 min-vh-0" style="min-height:0;">
+                    <!-- BREADCRUMB (TOP-LEFT ABOVE WORKSPACE TABS) -->
+                    <div id="wsBreadcrumb" class="small text-secondary hidden" style="margin: 10px 22px 0;">
+                        <button type="button" id="breadcrumbProjectBtn" class="btn btn-link btn-sm p-0 fw-semibold text-decoration-none align-baseline" style="color: var(--brand-primary); font-size: 12.5px;">product</button>
+                        <span class="mx-1">/</span>
+                        <span id="breadcrumbMockLabel" class="fw-medium text-dark">Get Product List</span>
+                    </div>
+
                     <!-- WORKSPACE TABS -->
                     <div class="workspace-header d-flex align-items-center justify-content-between flex-wrap gap-2">
                         <ul class="nav nav-tabs ws-tabs">
@@ -92,11 +99,16 @@
                             </li>
                         </ul>
 
-                        <div class="d-flex align-items-center gap-2 pb-1">
-                            <div id="wsBreadcrumb" class="small text-secondary hidden">
-                                <button type="button" id="breadcrumbProjectBtn" class="btn btn-link btn-sm p-0 fw-semibold text-decoration-none align-baseline" style="color: var(--brand-primary); font-size: 12.5px;">product (:9001)</button>
-                                <span class="mx-1">/</span>
-                                <span id="breadcrumbMockLabel" class="fw-medium text-dark">Get Product List</span>
+                        <div class="d-flex align-items-center gap-2 pb-1 flex-wrap">
+                            <div class="d-inline-flex align-items-center gap-1">
+                                <span class="small text-secondary fw-medium">Base URL:</span>
+                                <button type="button" id="wsBaseUrlCopyBtn" class="port-badge d-inline-flex align-items-center gap-1" style="cursor: pointer;" title="Click to copy Base URL">
+                                    <span id="wsBaseUrlText">http://localhost:9001</span>
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                                    </svg>
+                                </button>
                             </div>
                             <span id="detailProjectMockCount" class="port-badge hidden">0 Active Mocks</span>
                             <button type="button" id="wsHeaderNewMockBtn" class="btn btn-soft btn-sm py-1 px-2 hidden" style="font-size: 12px;">+ New Mock</button>
@@ -150,13 +162,6 @@
                     <!-- TAB CONTENT: MOCK EDITOR -->
                     <div id="wsEditorPane" class="workspace-content">
                         <div class="card">
-                            <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 px-4">
-                                <h2 id="editorHeading" class="h6 fw-bold mb-0">Edit Mock: Get Product List</h2>
-                                <div class="d-flex align-items-center gap-2">
-                                    <button type="button" id="createNewMockTopBtn" class="btn btn-soft btn-sm">+ New Mock</button>
-                                </div>
-                            </div>
-
                             <form id="mockForm" class="card-body p-4 d-flex flex-column gap-3" novalidate>
                                 <div id="mockProjectInactiveBanner" class="alert alert-warning py-2 px-3 mb-0 small d-flex align-items-center justify-content-between flex-wrap gap-2 hidden">
                                     <span>Project <strong id="mockInactiveProjLabel"></strong> is currently <strong>Inactive</strong> — its mock server port is stopped, so this mock will not serve traffic until the project is activated.</span>
