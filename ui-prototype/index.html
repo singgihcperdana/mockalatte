@@ -186,26 +186,25 @@
                                         </select>
                                     </div>
                                     <div class="col-md-4">
+                                        <label for="mockStatusSelect" class="form-label">HTTP Status</label>
+                                        <select id="mockStatusSelect" class="form-select"></select>
+                                    </div>
+
+                                    <div class="col-md-4">
+                                        <label for="mockDelayInput" class="form-label">Fixed Delay (ms)</label>
+                                        <input id="mockDelayInput" type="number" class="form-control" min="0" value="0">
+                                    </div>
+                                    <div class="col-md-4">
                                         <label for="mockMatchTypeSelect" class="form-label">URL Match Type</label>
                                         <select id="mockMatchTypeSelect" class="form-select">
                                             <option value="urlPath">Exact Path (urlPath)</option>
                                             <option value="urlPathPattern">Regex Path (urlPathPattern)</option>
                                         </select>
                                     </div>
-                                    <div class="col-md-4">
-                                        <label for="mockStatusSelect" class="form-label">HTTP Status</label>
-                                        <select id="mockStatusSelect" class="form-select"></select>
-                                    </div>
-
                                     <div class="col-md-8">
                                         <label for="mockUrlInput" class="form-label">Endpoint URL</label>
                                         <input id="mockUrlInput" type="text" class="form-control" placeholder="/api/v1/products">
                                     </div>
-                                    <div class="col-md-4">
-                                        <label for="mockDelayInput" class="form-label">Fixed Delay (ms)</label>
-                                        <input id="mockDelayInput" type="number" class="form-control" min="0" value="0">
-                                    </div>
-
                                     <div id="regexHelperBox" class="col-12 hidden">
                                         <div class="border rounded p-2 px-3 d-flex flex-column gap-2" style="background: #FBF7F3; border-color: var(--border) !important;">
                                             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
