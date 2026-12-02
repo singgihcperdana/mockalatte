@@ -572,6 +572,17 @@ button.user-chip:hover {
     border-bottom-color: var(--brand-accent);
 }
 
+#mockEditorSubTabs .nav-link {
+    padding: 8px 10px;
+    font-size: 12.5px;
+    white-space: nowrap;
+}
+
+#mockEditorSubTabs .count-chip {
+    padding: 0 5px;
+    font-size: 10.5px;
+}
+
 .count-chip {
     background: var(--accent-soft);
     color: var(--brand-primary);
@@ -691,6 +702,15 @@ button.user-chip:hover {
     color: #F5EFEA;
     border-color: var(--brand-accent);
     box-shadow: 0 0 0 0.2rem rgba(198, 139, 89, 0.24);
+}
+.json-editor::placeholder {
+    color: #8E8E8E;
+}
+.json-editor.json-editor-sm {
+    min-height: 58px;
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.45;
 }
 
 .code-box {

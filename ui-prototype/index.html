@@ -235,11 +235,22 @@
 
                                 <!-- RESPONSE & MAPPING SUB-TABS -->
                                 <div class="border rounded" style="background: var(--bg-app); border-color: var(--border) !important;">
-                                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 px-3 pt-2 border-bottom" style="background: #FBF7F3;">
+                                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-1 px-2 pt-1 border-bottom" style="background: #FBF7F3;">
                                         <ul class="nav nav-tabs ws-tabs" id="mockEditorSubTabs">
                                             <li class="nav-item">
                                                 <button type="button" class="nav-link" data-editor-tab="params">
                                                     Query Params <span id="queryParamsCountChip" class="count-chip ms-1">0</span>
+                                                </button>
+                                            </li>
+                                            <li class="nav-item">
+                                                <button type="button" class="nav-link" data-editor-tab="reqHeaders">
+                                                    Request Headers <span id="reqHeadersCountChip" class="count-chip ms-1">0</span>
+                                                </button>
+                                            </li>
+                                            <li class="nav-item">
+                                                <button type="button" class="nav-link d-inline-flex align-items-center gap-1" data-editor-tab="reqBody">
+                                                    <span>Request Body</span>
+                                                    <span id="reqBodyActiveDot" class="rounded-circle hidden" style="width: 7px; height: 7px; background: var(--brand-primary); display: inline-block;" title="Request body rule active"></span>
                                                 </button>
                                             </li>
                                             <li class="nav-item">
@@ -260,9 +271,11 @@
                                                 </button>
                                             </li>
                                         </ul>
-                                        <button type="button" id="openMappingJsonModalBtn" class="btn-ghost-muted d-inline-flex align-items-center gap-1 mb-1" data-bs-toggle="modal" data-bs-target="#mappingJsonModal" title="Inspect generated Mapping JSON">
-                                            <span class="mono" style="font-size: 11px;">{}</span>
-                                            <span>Mapping JSON</span>
+                                        <button type="button" id="openMappingJsonModalBtn" class="btn-ghost-muted d-inline-flex align-items-center justify-content-center ms-auto mb-1" style="width: 30px; height: 28px; padding: 0;" data-bs-toggle="modal" data-bs-target="#mappingJsonModal" title="Mapping JSON" aria-label="Mapping JSON">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/>
+                                                <path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>
+                                            </svg>
                                         </button>
                                     </div>
 
@@ -273,6 +286,62 @@
                                             <button type="button" id="addQueryParamBtn" class="btn btn-outline-secondary btn-sm py-1 px-2" style="font-size: 12px;">+ Add Param</button>
                                         </div>
                                         <div id="queryParamsList" class="d-flex flex-column gap-2"></div>
+                                    </div>
+
+                                    <!-- SUB-TAB 2: REQUEST HEADERS & AUTH -->
+                                    <div id="editorReqHeadersPane" class="p-3 hidden">
+                                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                                            <span class="small text-secondary">Match incoming request headers (e.g. <code>Authorization</code>, <code>X-Api-Key</code>).</span>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <div class="dropdown">
+                                                    <button type="button" class="btn btn-soft btn-sm py-1 px-2 dropdown-toggle" style="font-size: 12px;" data-bs-toggle="dropdown" aria-expanded="false">
+                                                        + Auth Preset
+                                                    </button>
+                                                    <ul id="authPresetMenu" class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 245px; font-size: 12.5px;">
+                                                        <li><button type="button" class="dropdown-item" data-auth-preset="bearer-exact"><strong>Bearer Token (Exact)</strong><div class="text-secondary" style="font-size:11px;">Authorization equalTo Bearer ...</div></button></li>
+                                                        <li><button type="button" class="dropdown-item" data-auth-preset="bearer-regex"><strong>Bearer Token (Any / Regex)</strong><div class="text-secondary" style="font-size:11px;">Authorization matches ^Bearer\s+.+$</div></button></li>
+                                                        <li><button type="button" class="dropdown-item" data-auth-preset="basic-auth"><strong>Basic Auth (WireMock)</strong><div class="text-secondary" style="font-size:11px;">basicAuthCredentials (username &amp; password)</div></button></li>
+                                                        <li><hr class="dropdown-divider"></li>
+                                                        <li><button type="button" class="dropdown-item" data-auth-preset="api-key"><strong>API Key Header</strong><div class="text-secondary" style="font-size:11px;">X-Api-Key equalTo ...</div></button></li>
+                                                    </ul>
+                                                </div>
+                                                <button type="button" id="addReqHeaderBtn" class="btn btn-outline-secondary btn-sm py-1 px-2" style="font-size: 12px;">+ Add Header</button>
+                                            </div>
+                                        </div>
+
+                                        <div id="basicAuthBox" class="border rounded p-2 mb-2 hidden" style="background: #FBF7F3; border-color: var(--border) !important;">
+                                            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                                                <span class="small fw-semibold" style="color: var(--brand-primary);">Basic Auth (<code>basicAuthCredentials</code>)</span>
+                                                <button type="button" id="removeBasicAuthBtn" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size: 11px;">Remove</button>
+                                            </div>
+                                            <div class="row g-2">
+                                                <div class="col-sm-6">
+                                                    <input id="basicAuthUsernameInput" type="text" class="form-control form-control-sm mono" placeholder="username">
+                                                </div>
+                                                <div class="col-sm-6">
+                                                    <input id="basicAuthPasswordInput" type="text" class="form-control form-control-sm mono" placeholder="password">
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div id="requestHeadersList" class="d-flex flex-column gap-2"></div>
+                                    </div>
+
+                                    <!-- SUB-TAB 3: REQUEST BODY (bodyPatterns) -->
+                                    <div id="editorReqBodyPane" class="p-3 hidden">
+                                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                                            <span class="small text-secondary">Optionally match incoming request body (combine with <strong>Priority</strong> for multiple payload scenarios).</span>
+                                            <select id="reqBodyMatchTypeSelect" class="form-select form-select-sm" style="width: auto; min-width: 210px;">
+                                                <option value="none">None (accept any body)</option>
+                                                <option value="equalToJson">equalToJson</option>
+                                                <option value="matchesJsonPath">matchesJsonPath</option>
+                                                <option value="contains">contains</option>
+                                                <option value="matches">matches (regex)</option>
+                                                <option value="doesNotMatch">doesNotMatch</option>
+                                            </select>
+                                        </div>
+                                        <div id="reqBodyPatternEmptyHint" class="small text-muted py-2">Accepts any request body. Select a match type above to filter by payload.</div>
+                                        <textarea id="reqBodyPatternTextarea" rows="5" class="form-control json-editor json-editor-sm hidden" style="min-height: 130px;" spellcheck="false" placeholder="$[?(@.amount <= 0)] or $.user.id"></textarea>
                                     </div>
 
                                     <!-- SUB-TAB 2: RESPONSE BODY -->
@@ -341,6 +410,19 @@
                                             </div>
                                             <button type="button" id="playgroundResetBtn" class="btn btn-outline-secondary btn-sm py-1 px-2" title="Reset URL &amp; Method from Mock">Reset</button>
                                             <button type="button" id="playgroundSendBtn" class="btn btn-primary btn-sm py-1 px-3">Send Request</button>
+                                        </div>
+
+                                        <div class="border rounded p-2 mb-2" style="background: #FFFFFF; border-color: var(--border) !important;">
+                                            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                                                <span class="small fw-semibold text-secondary">Request Headers (sent in test &amp; cURL)</span>
+                                                <button type="button" id="addPlaygroundHeaderBtn" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 11.5px;">+ Add Header</button>
+                                            </div>
+                                            <div id="playgroundHeadersList" class="d-flex flex-column gap-2"></div>
+                                        </div>
+
+                                        <div class="border rounded p-2 mb-2" style="background: #FFFFFF; border-color: var(--border) !important;">
+                                            <label for="playgroundBodyInput" class="small fw-semibold text-secondary mb-1 d-block">Request Body (optional, sent in test &amp; cURL)</label>
+                                            <textarea id="playgroundBodyInput" class="form-control json-editor json-editor-sm" style="min-height: 92px;" rows="4" spellcheck="false" placeholder='{"amount": 10000}'></textarea>
                                         </div>
 
                                         <div class="d-flex align-items-center justify-content-between gap-2 px-2 py-1 rounded border mb-3" style="background: #FBF7F3; border-color: var(--border) !important;">

@@ -769,6 +769,8 @@
             btn.classList.toggle('active', btn.dataset.editorTab === state.activeEditorTab);
         });
         document.getElementById('editorParamsPane').classList.toggle('hidden', state.activeEditorTab !== 'params');
+        document.getElementById('editorReqHeadersPane').classList.toggle('hidden', state.activeEditorTab !== 'reqHeaders');
+        document.getElementById('editorReqBodyPane').classList.toggle('hidden', state.activeEditorTab !== 'reqBody');
         document.getElementById('editorBodyPane').classList.toggle('hidden', state.activeEditorTab !== 'body');
         document.getElementById('editorHeadersPane').classList.toggle('hidden', state.activeEditorTab !== 'headers');
         document.getElementById('editorPlaygroundPane').classList.toggle('hidden', state.activeEditorTab !== 'playground');
@@ -887,6 +889,155 @@
         return params;
     }
 
+    function isBasicAuthActive() {
+        const box = document.getElementById('basicAuthBox');
+        return Boolean(box && !box.classList.contains('hidden'));
+    }
+
+    function updateReqHeadersCountChip(headerCount) {
+        const chip = document.getElementById('reqHeadersCountChip');
+        if (chip) {
+            chip.textContent = String(headerCount + (isBasicAuthActive() ? 1 : 0));
+        }
+    }
+
+    function syncBasicAuthBox(basicAuthObj) {
+        const box = document.getElementById('basicAuthBox');
+        const userEl = document.getElementById('basicAuthUsernameInput');
+        const passEl = document.getElementById('basicAuthPasswordInput');
+        if (!box || !userEl || !passEl) return;
+
+        if (basicAuthObj && typeof basicAuthObj === 'object') {
+            box.classList.remove('hidden');
+            userEl.value = basicAuthObj.username !== undefined ? String(basicAuthObj.username) : '';
+            passEl.value = basicAuthObj.password !== undefined ? String(basicAuthObj.password) : '';
+        } else {
+            box.classList.add('hidden');
+            userEl.value = '';
+            passEl.value = '';
+        }
+    }
+
+    function createRequestHeaderRowHtml(key = '', op = 'equalTo', value = '') {
+        const isAbsent = op === 'absent';
+        return `
+            <div class="row g-2 align-items-center req-header-row">
+                <div class="col-sm-4">
+                    <input type="text" class="form-control form-control-sm mono rh-key" placeholder="Header-Name (e.g. Authorization)" value="${escapeHtml(key)}">
+                </div>
+                <div class="col-sm-3">
+                    <select class="form-select form-select-sm rh-op">
+                        <option value="equalTo"${op === 'equalTo' ? ' selected' : ''}>equalTo</option>
+                        <option value="contains"${op === 'contains' ? ' selected' : ''}>contains</option>
+                        <option value="matches"${op === 'matches' ? ' selected' : ''}>matches (regex)</option>
+                        <option value="doesNotMatch"${op === 'doesNotMatch' ? ' selected' : ''}>doesNotMatch</option>
+                        <option value="absent"${isAbsent ? ' selected' : ''}>absent</option>
+                    </select>
+                </div>
+                <div class="col-sm-4">
+                    <input type="text" class="form-control form-control-sm mono rh-val" placeholder="${getQueryParamValPlaceholder(op)}" value="${escapeHtml(isAbsent ? '' : value)}"${isAbsent ? ' disabled' : ''}>
+                </div>
+                <div class="col-sm-1 text-end">
+                    <button type="button" class="btn btn-outline-danger btn-sm py-1 px-2 remove-rh-btn" title="Remove header">&times;</button>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderRequestHeadersRows(headersObj) {
+        const list = document.getElementById('requestHeadersList');
+        const entries = headersObj && typeof headersObj === 'object' ? Object.entries(headersObj) : [];
+        updateReqHeadersCountChip(entries.length);
+
+        if (entries.length === 0) {
+            list.innerHTML = `<div class="small text-muted py-2">No request headers. Click <strong>+ Auth Preset</strong> or <strong>+ Add Header</strong> to match incoming headers.</div>`;
+            return;
+        }
+
+        const supportedOps = ['equalTo', 'contains', 'matches', 'doesNotMatch', 'absent'];
+        list.innerHTML = entries.map(([key, spec]) => {
+            let op = 'equalTo';
+            let val = '';
+            if (spec && typeof spec === 'object') {
+                const foundOp = supportedOps.find(candidate => spec[candidate] !== undefined);
+                if (foundOp) {
+                    op = foundOp;
+                    val = foundOp === 'absent' ? '' : String(spec[foundOp] ?? '');
+                }
+            }
+            return createRequestHeaderRowHtml(key, op, val);
+        }).join('');
+    }
+
+    function collectRequestHeaders() {
+        const rows = document.querySelectorAll('#requestHeadersList .req-header-row');
+        const headers = {};
+        let count = 0;
+        rows.forEach(row => {
+            const key = row.querySelector('.rh-key').value.trim();
+            const op = row.querySelector('.rh-op').value;
+            const val = row.querySelector('.rh-val').value;
+            if (key) {
+                headers[key] = op === 'absent' ? { absent: true } : { [op]: val };
+                count++;
+            }
+        });
+        updateReqHeadersCountChip(count);
+        return headers;
+    }
+
+    function getBodyPatternPlaceholder(op) {
+        if (op === 'matchesJsonPath') return "$[?(@.amount <= 0)] or $.user.id";
+        if (op === 'equalToJson') return '{"amount": 10000}';
+        if (op === 'matches' || op === 'doesNotMatch') return 'regex e.g. .*"status"\\s*:\\s*"FAILED".*';
+        return 'substring e.g. FAILED';
+    }
+
+    function updateReqBodyPatternUI(op) {
+        const isNone = !op || op === 'none';
+        const textarea = document.getElementById('reqBodyPatternTextarea');
+        const hint = document.getElementById('reqBodyPatternEmptyHint');
+        if (hint) hint.classList.toggle('hidden', !isNone);
+        if (textarea) {
+            textarea.classList.toggle('hidden', isNone);
+            textarea.placeholder = getBodyPatternPlaceholder(op);
+        }
+    }
+
+    function renderBodyPatternsRows(patternsArr) {
+        const select = document.getElementById('reqBodyMatchTypeSelect');
+        const textarea = document.getElementById('reqBodyPatternTextarea');
+        const items = Array.isArray(patternsArr) ? patternsArr : [];
+        const supportedOps = ['matchesJsonPath', 'equalToJson', 'contains', 'matches', 'doesNotMatch'];
+
+        let op = 'none';
+        let val = '';
+        if (items.length > 0 && items[0] && typeof items[0] === 'object') {
+            const foundOp = supportedOps.find(candidate => items[0][candidate] !== undefined);
+            if (foundOp) {
+                op = foundOp;
+                val = typeof items[0][foundOp] === 'object' ? JSON.stringify(items[0][foundOp], null, 2) : String(items[0][foundOp] ?? '');
+            }
+        }
+
+        if (select) select.value = op;
+        if (textarea) textarea.value = val;
+        updateReqBodyPatternUI(op);
+        const dot = document.getElementById('reqBodyActiveDot');
+        if (dot) dot.classList.toggle('hidden', !(op !== 'none' && val.trim()));
+    }
+
+    function collectBodyPatterns() {
+        const select = document.getElementById('reqBodyMatchTypeSelect');
+        const textarea = document.getElementById('reqBodyPatternTextarea');
+        const op = select ? select.value : 'none';
+        const val = textarea ? textarea.value : '';
+        const active = op !== 'none' && val.trim().length > 0;
+        const dot = document.getElementById('reqBodyActiveDot');
+        if (dot) dot.classList.toggle('hidden', !active);
+        return active ? [{ [op]: val }] : [];
+    }
+
     function renderResponseHeadersRows(headersObj) {
         const list = document.getElementById('responseHeadersList');
         const entries = headersObj && typeof headersObj === 'object' ? Object.entries(headersObj) : [];
@@ -959,6 +1110,9 @@
             const obj = JSON.parse(jsonStr);
             const req = (obj && obj.request && typeof obj.request === 'object') ? obj.request : {};
             renderQueryParamsRows(req.queryParameters || {});
+            syncBasicAuthBox(req.basicAuthCredentials || null);
+            renderRequestHeadersRows(req.headers || {});
+            renderBodyPatternsRows(req.bodyPatterns || []);
             const resp = (obj && obj.response && typeof obj.response === 'object') ? obj.response : {};
             renderResponseHeadersRows(resp.headers || {});
             let bodyText = '';
@@ -1026,6 +1180,29 @@
                 obj.request.queryParameters = queryParams;
             } else {
                 delete obj.request.queryParameters;
+            }
+
+            const reqHeaders = collectRequestHeaders();
+            if (Object.keys(reqHeaders).length > 0) {
+                obj.request.headers = reqHeaders;
+            } else {
+                delete obj.request.headers;
+            }
+
+            if (isBasicAuthActive()) {
+                obj.request.basicAuthCredentials = {
+                    username: document.getElementById('basicAuthUsernameInput').value,
+                    password: document.getElementById('basicAuthPasswordInput').value
+                };
+            } else {
+                delete obj.request.basicAuthCredentials;
+            }
+
+            const bodyPatterns = collectBodyPatterns();
+            if (bodyPatterns.length > 0) {
+                obj.request.bodyPatterns = bodyPatterns;
+            } else {
+                delete obj.request.bodyPatterns;
             }
 
             obj.response = obj.response && typeof obj.response === 'object' ? obj.response : {};
@@ -1118,6 +1295,76 @@
         return pairs.length > 0 ? `${path}?${pairs.join('&')}` : path;
     }
 
+    function createPlaygroundHeaderRowHtml(key = '', value = '') {
+        return `
+            <div class="row g-2 align-items-center pg-header-row">
+                <div class="col-sm-4">
+                    <input type="text" class="form-control form-control-sm mono pg-header-key" placeholder="Header-Name (e.g. Authorization)" value="${escapeHtml(key)}">
+                </div>
+                <div class="col-sm-7">
+                    <input type="text" class="form-control form-control-sm mono pg-header-val" placeholder="Header value" value="${escapeHtml(value)}">
+                </div>
+                <div class="col-sm-1 text-end">
+                    <button type="button" class="btn btn-outline-danger btn-sm py-1 px-2 remove-pg-header-btn" title="Remove header">&times;</button>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderPlaygroundHeadersRows(pairs) {
+        const list = document.getElementById('playgroundHeadersList');
+        if (!list) return;
+        if (!pairs || pairs.length === 0) {
+            list.innerHTML = `<div class="small text-muted">No request headers. Click <strong>+ Add Header</strong> to send headers such as <code>Authorization</code>.</div>`;
+            return;
+        }
+        list.innerHTML = pairs.map(([k, v]) => createPlaygroundHeaderRowHtml(k, v)).join('');
+    }
+
+    function collectPlaygroundHeaders() {
+        const rows = document.querySelectorAll('#playgroundHeadersList .pg-header-row');
+        const list = [];
+        rows.forEach(row => {
+            const key = row.querySelector('.pg-header-key').value.trim();
+            const val = row.querySelector('.pg-header-val').value;
+            if (key) list.push([key, val]);
+        });
+        return list;
+    }
+
+    function buildPlaygroundSampleHeaders() {
+        const pairs = [];
+        const reqHeaders = collectRequestHeaders();
+        Object.entries(reqHeaders).forEach(([k, spec]) => {
+            if (!spec || spec.absent) return;
+            let sampleVal = '';
+            if (spec.equalTo !== undefined) sampleVal = String(spec.equalTo);
+            else if (spec.contains !== undefined) sampleVal = String(spec.contains);
+            else if (spec.matches !== undefined) {
+                sampleVal = k.toLowerCase() === 'authorization' && String(spec.matches).includes('Bearer')
+                    ? 'Bearer sample-jwt-token'
+                    : String(spec.matches).replace(/^\^|\$$/g, '') || 'sample';
+            } else if (spec.doesNotMatch !== undefined) {
+                sampleVal = 'other';
+            }
+            pairs.push([k, sampleVal]);
+        });
+
+        if (isBasicAuthActive()) {
+            const user = document.getElementById('basicAuthUsernameInput').value;
+            const pass = document.getElementById('basicAuthPasswordInput').value;
+            const hasAuth = pairs.some(([k]) => k.toLowerCase() === 'authorization');
+            if (!hasAuth) {
+                try {
+                    pairs.push(['Authorization', `Basic ${btoa(`${user}:${pass}`)}`]);
+                } catch (_) {
+                    pairs.push(['Authorization', 'Basic dXNlcjpzZWNyZXQ=']);
+                }
+            }
+        }
+        return pairs;
+    }
+
     function syncPlaygroundDefaults(resetResult = true) {
         const proj = getProjectById(state.activeProjectId);
         const baseEl = document.getElementById('playgroundBaseUrl');
@@ -1129,12 +1376,27 @@
         const mockMethod = document.getElementById('mockMethodSelect').value;
         methodEl.value = mockMethod === 'ANY' ? 'GET' : mockMethod;
         urlEl.value = buildPlaygroundSampleUrl();
+        renderPlaygroundHeadersRows(buildPlaygroundSampleHeaders());
+        const pgBodyEl = document.getElementById('playgroundBodyInput');
+        if (pgBodyEl) {
+            const patterns = collectBodyPatterns();
+            const eqJson = patterns.find(p => p.equalToJson !== undefined);
+            if (eqJson) {
+                try {
+                    pgBodyEl.value = JSON.stringify(JSON.parse(eqJson.equalToJson), null, 2);
+                } catch (_) {
+                    pgBodyEl.value = String(eqJson.equalToJson);
+                }
+            } else {
+                pgBodyEl.value = '';
+            }
+        }
         state.playgroundDirty = false;
         updatePlaygroundCurl();
 
         if (resetResult) {
             document.getElementById('playgroundResultBox').innerHTML =
-                `<div class="small text-muted">Click <strong>Send Request</strong> to test the generated Mapping JSON (method, path/regex, query params, delay, and dynamic response templates).</div>`;
+                `<div class="small text-muted">Click <strong>Send Request</strong> to test the generated Mapping JSON (method, path/regex, query params, headers/auth, delay, and dynamic response templates).</div>`;
         }
     }
 
@@ -1143,7 +1405,13 @@
         const base = document.getElementById('playgroundBaseUrl').textContent;
         let path = (document.getElementById('playgroundUrlInput').value || '/').trim() || '/';
         if (!path.startsWith('/')) path = '/' + path;
-        document.getElementById('playgroundCurlPreview').textContent = `curl -i -X ${method} "${base}${path}"`;
+        const headerFlags = collectPlaygroundHeaders()
+            .map(([k, v]) => ` -H "${k.replace(/"/g, '\\"')}: ${v.replace(/"/g, '\\"')}"`)
+            .join('');
+        const bodyEl = document.getElementById('playgroundBodyInput');
+        const rawBody = bodyEl ? bodyEl.value.trim() : '';
+        const bodyFlag = rawBody ? ` -d '${rawBody.replace(/'/g, "'\\''")}'` : '';
+        document.getElementById('playgroundCurlPreview').textContent = `curl -i -X ${method}${headerFlags}${bodyFlag} "${base}${path}"`;
     }
 
     function formatDateWithPattern(dateObj, pattern) {
@@ -1226,6 +1494,167 @@
         });
     }
 
+    function evaluateWireMockRule(rule, hasKey, actualVal, label) {
+        if (!rule || typeof rule !== 'object') return { ok: true };
+        if (rule.absent) {
+            if (hasKey) return { ok: false, reason: `${label} must be absent.` };
+        } else if (rule.equalTo !== undefined) {
+            if (!hasKey || actualVal !== String(rule.equalTo)) {
+                return { ok: false, reason: `${label} expected equalTo "${rule.equalTo}", got ${hasKey ? `"${actualVal}"` : '(missing)'}.` };
+            }
+        } else if (rule.contains !== undefined) {
+            if (!hasKey || !actualVal.includes(String(rule.contains))) {
+                return { ok: false, reason: `${label} expected to contain "${rule.contains}".` };
+            }
+        } else if (rule.matches !== undefined) {
+            try {
+                const re = new RegExp(`^(?:${rule.matches})$`);
+                if (!hasKey || !re.test(actualVal)) {
+                    return { ok: false, reason: `${label} failed regex "${rule.matches}".` };
+                }
+            } catch (_) {
+                return { ok: false, reason: `Invalid regex in ${label}.` };
+            }
+        } else if (rule.doesNotMatch !== undefined) {
+            try {
+                const re = new RegExp(`^(?:${rule.doesNotMatch})$`);
+                if (hasKey && re.test(actualVal)) {
+                    return { ok: false, reason: `${label} must not match regex "${rule.doesNotMatch}".` };
+                }
+            } catch (_) {
+                return { ok: false, reason: `Invalid regex in ${label}.` };
+            }
+        }
+        return { ok: true };
+    }
+
+    function stableJsonEqual(a, b) {
+        if (a === b) return true;
+        if (a === null || b === null || typeof a !== typeof b) return false;
+        if (Array.isArray(a) || Array.isArray(b)) {
+            if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+            return a.every((item, idx) => stableJsonEqual(item, b[idx]));
+        }
+        if (typeof a === 'object') {
+            const keysA = Object.keys(a);
+            const keysB = Object.keys(b);
+            if (keysA.length !== keysB.length) return false;
+            return keysA.every(k => Object.prototype.hasOwnProperty.call(b, k) && stableJsonEqual(a[k], b[k]));
+        }
+        return false;
+    }
+
+    function readJsonPathField(obj, pathStr) {
+        if (!obj || typeof obj !== 'object') return undefined;
+        const parts = pathStr.replace(/^\$\.?/, '').split('.').filter(Boolean);
+        let cur = obj;
+        for (const p of parts) {
+            const arrMatch = p.match(/^([^\[]+)\[(\d+)\]$/);
+            if (arrMatch) {
+                cur = cur && typeof cur === 'object' ? cur[arrMatch[1]] : undefined;
+                cur = Array.isArray(cur) ? cur[parseInt(arrMatch[2], 10)] : undefined;
+            } else {
+                cur = cur && typeof cur === 'object' ? cur[p] : undefined;
+            }
+            if (cur === undefined) return undefined;
+        }
+        return cur;
+    }
+
+    function evaluateJsonPathExpr(jsonObj, expr) {
+        const trimmed = String(expr || '').trim();
+        if (!trimmed.startsWith('$')) return false;
+
+        // Filter expression e.g. $[?(@.amount <= 0)] or $.items[?(@.status == 'FAILED')]
+        const filterMatch = trimmed.match(/^(\$[^[]*)\[\?\(\s*@\.([a-zA-Z0-9_.\[\]]+)\s*(==|!=|<=|>=|<|>)\s*(.+?)\s*\)\]$/);
+        if (filterMatch) {
+            const [, basePath, fieldPath, op, rawLit] = filterMatch;
+            const target = basePath === '$' ? jsonObj : readJsonPathField(jsonObj, basePath);
+            const candidates = Array.isArray(target) ? target : (target !== undefined ? [target] : []);
+            let lit = rawLit.trim();
+            if ((lit.startsWith("'") && lit.endsWith("'")) || (lit.startsWith('"') && lit.endsWith('"'))) {
+                lit = lit.slice(1, -1);
+            } else if (lit === 'true') {
+                lit = true;
+            } else if (lit === 'false') {
+                lit = false;
+            } else if (lit === 'null') {
+                lit = null;
+            } else if (!Number.isNaN(Number(lit))) {
+                lit = Number(lit);
+            }
+            return candidates.some(item => {
+                const actual = readJsonPathField(item, fieldPath);
+                if (actual === undefined) return false;
+                if (op === '==') return actual == lit;
+                if (op === '!=') return actual != lit;
+                if (op === '<=') return Number(actual) <= Number(lit);
+                if (op === '>=') return Number(actual) >= Number(lit);
+                if (op === '<') return Number(actual) < Number(lit);
+                if (op === '>') return Number(actual) > Number(lit);
+                return false;
+            });
+        }
+
+        // Existence / truthiness check e.g. $.user.id
+        const val = readJsonPathField(jsonObj, trimmed);
+        return val !== undefined && val !== null && val !== false && (!Array.isArray(val) || val.length > 0);
+    }
+
+    function evaluateBodyPattern(rule, rawBody) {
+        if (!rule || typeof rule !== 'object') return { ok: true };
+        if (rule.contains !== undefined) {
+            if (!rawBody.includes(String(rule.contains))) {
+                return { ok: false, reason: `Request body expected to contain "${rule.contains}".` };
+            }
+        } else if (rule.matches !== undefined) {
+            try {
+                const re = new RegExp(`^(?:${rule.matches})$`, 's');
+                if (!re.test(rawBody)) {
+                    return { ok: false, reason: `Request body failed regex "${rule.matches}".` };
+                }
+            } catch (_) {
+                return { ok: false, reason: 'Invalid regex in bodyPatterns.' };
+            }
+        } else if (rule.doesNotMatch !== undefined) {
+            try {
+                const re = new RegExp(`^(?:${rule.doesNotMatch})$`, 's');
+                if (re.test(rawBody)) {
+                    return { ok: false, reason: `Request body must not match regex "${rule.doesNotMatch}".` };
+                }
+            } catch (_) {
+                return { ok: false, reason: 'Invalid regex in bodyPatterns.' };
+            }
+        } else if (rule.equalToJson !== undefined) {
+            let expectedObj;
+            let actualObj;
+            try {
+                expectedObj = typeof rule.equalToJson === 'string' ? JSON.parse(rule.equalToJson) : rule.equalToJson;
+            } catch (_) {
+                return { ok: false, reason: 'Invalid JSON in equalToJson rule.' };
+            }
+            try {
+                actualObj = JSON.parse(rawBody || '');
+            } catch (_) {
+                return { ok: false, reason: 'Request body is not valid JSON (required by equalToJson).' };
+            }
+            if (!stableJsonEqual(expectedObj, actualObj)) {
+                return { ok: false, reason: 'Request body JSON did not match equalToJson.' };
+            }
+        } else if (rule.matchesJsonPath !== undefined) {
+            let actualObj;
+            try {
+                actualObj = JSON.parse(rawBody || '');
+            } catch (_) {
+                return { ok: false, reason: 'Request body is not valid JSON (required by matchesJsonPath).' };
+            }
+            if (!evaluateJsonPathExpr(actualObj, rule.matchesJsonPath)) {
+                return { ok: false, reason: `Request body did not match JSONPath "${rule.matchesJsonPath}".` };
+            }
+        }
+        return { ok: true };
+    }
+
     function executePlaygroundTest() {
         syncFormToJson();
         const proj = getProjectById(state.activeProjectId);
@@ -1294,52 +1723,68 @@
 
         if (matched && reqSpec.queryParameters && typeof reqSpec.queryParameters === 'object') {
             for (const [key, rule] of Object.entries(reqSpec.queryParameters)) {
-                const hasKey = searchParams.has(key);
-                const actualVal = searchParams.get(key);
-                if (rule.absent) {
-                    if (hasKey) {
+                const res = evaluateWireMockRule(rule, searchParams.has(key), searchParams.get(key), `Query param "${key}"`);
+                if (!res.ok) {
+                    matched = false;
+                    reason = res.reason;
+                    break;
+                }
+            }
+        }
+
+        const sentHeaderPairs = collectPlaygroundHeaders();
+        const sentHeadersLower = new Map();
+        const sentHeadersObj = {};
+        sentHeaderPairs.forEach(([k, v]) => {
+            sentHeadersLower.set(k.toLowerCase(), v);
+            sentHeadersObj[k] = [v];
+        });
+
+        if (matched && reqSpec.headers && typeof reqSpec.headers === 'object') {
+            for (const [key, rule] of Object.entries(reqSpec.headers)) {
+                const lKey = key.toLowerCase();
+                const res = evaluateWireMockRule(rule, sentHeadersLower.has(lKey), sentHeadersLower.get(lKey), `Header "${key}"`);
+                if (!res.ok) {
+                    matched = false;
+                    reason = res.reason;
+                    break;
+                }
+            }
+        }
+
+        if (matched && reqSpec.basicAuthCredentials && typeof reqSpec.basicAuthCredentials === 'object') {
+            const authVal = sentHeadersLower.get('authorization');
+            const expUser = String(reqSpec.basicAuthCredentials.username ?? '');
+            const expPass = String(reqSpec.basicAuthCredentials.password ?? '');
+            if (!authVal || !/^Basic\s+/i.test(authVal)) {
+                matched = false;
+                reason = 'Missing Basic Authorization header (basicAuthCredentials).';
+            } else {
+                try {
+                    const decoded = atob(authVal.replace(/^Basic\s+/i, '').trim());
+                    const colonIdx = decoded.indexOf(':');
+                    const gotUser = colonIdx >= 0 ? decoded.slice(0, colonIdx) : decoded;
+                    const gotPass = colonIdx >= 0 ? decoded.slice(colonIdx + 1) : '';
+                    if (gotUser !== expUser || gotPass !== expPass) {
                         matched = false;
-                        reason = `Query param "${key}" must be absent.`;
-                        break;
+                        reason = 'Basic Auth credentials mismatch.';
                     }
-                } else if (rule.equalTo !== undefined) {
-                    if (!hasKey || actualVal !== String(rule.equalTo)) {
-                        matched = false;
-                        reason = `Query param "${key}" expected equalTo "${rule.equalTo}", got ${hasKey ? `"${actualVal}"` : '(missing)'}.`;
-                        break;
-                    }
-                } else if (rule.contains !== undefined) {
-                    if (!hasKey || !actualVal.includes(String(rule.contains))) {
-                        matched = false;
-                        reason = `Query param "${key}" expected to contain "${rule.contains}".`;
-                        break;
-                    }
-                } else if (rule.matches !== undefined) {
-                    try {
-                        const qRe = new RegExp(`^(?:${rule.matches})$`);
-                        if (!hasKey || !qRe.test(actualVal)) {
-                            matched = false;
-                            reason = `Query param "${key}" failed regex "${rule.matches}".`;
-                            break;
-                        }
-                    } catch (_) {
-                        matched = false;
-                        reason = `Invalid regex in query param "${key}".`;
-                        break;
-                    }
-                } else if (rule.doesNotMatch !== undefined) {
-                    try {
-                        const qRe = new RegExp(`^(?:${rule.doesNotMatch})$`);
-                        if (hasKey && qRe.test(actualVal)) {
-                            matched = false;
-                            reason = `Query param "${key}" must not match regex "${rule.doesNotMatch}".`;
-                            break;
-                        }
-                    } catch (_) {
-                        matched = false;
-                        reason = `Invalid regex in query param "${key}".`;
-                        break;
-                    }
+                } catch (_) {
+                    matched = false;
+                    reason = 'Invalid Base64 in Basic Authorization header.';
+                }
+            }
+        }
+
+        const pgBodyEl = document.getElementById('playgroundBodyInput');
+        const reqBody = pgBodyEl ? pgBodyEl.value : '';
+        if (matched && Array.isArray(reqSpec.bodyPatterns) && reqSpec.bodyPatterns.length > 0) {
+            for (const rule of reqSpec.bodyPatterns) {
+                const res = evaluateBodyPattern(rule, reqBody);
+                if (!res.ok) {
+                    matched = false;
+                    reason = res.reason;
+                    break;
                 }
             }
         }
@@ -1409,12 +1854,13 @@
                 url: fullInput,
                 matched,
                 matchedStubId: matched ? (state.editingStubId || null) : null,
+                matchedName: matched ? (document.getElementById('mockNameInput').value.trim() || 'Mock') : null,
                 status: statusCode,
                 latencyMs: configuredDelay > 0 ? configuredDelay + 3 : 4,
-                requestHeaders: { Host: `localhost:${proj.port}`, 'User-Agent': 'Mockalatte-Playground' },
-                requestBody: '',
-                responseHeaders: evalHeaders,
-                responseBody: evalBody
+                reqHeaders: { Host: [`localhost:${proj.port}`], 'User-Agent': ['Mockalatte-Playground'], ...sentHeadersObj },
+                reqBody,
+                respHeaders: evalHeaders,
+                respBody: evalBody
             });
             renderRequestLogs();
         }, waitMs);
@@ -2019,6 +2465,40 @@
         });
         document.getElementById('playgroundSendBtn').addEventListener('click', executePlaygroundTest);
 
+        document.getElementById('addPlaygroundHeaderBtn').addEventListener('click', () => {
+            const list = document.getElementById('playgroundHeadersList');
+            if (!list.querySelector('.pg-header-row')) list.innerHTML = '';
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = createPlaygroundHeaderRowHtml('', '').trim();
+            const row = wrapper.firstElementChild;
+            list.appendChild(row);
+            row.querySelector('.pg-header-key').focus();
+            state.playgroundDirty = true;
+            updatePlaygroundCurl();
+        });
+
+        const pgHeadersList = document.getElementById('playgroundHeadersList');
+        pgHeadersList.addEventListener('input', (e) => {
+            if (e.target.classList.contains('pg-header-key') || e.target.classList.contains('pg-header-val')) {
+                state.playgroundDirty = true;
+                updatePlaygroundCurl();
+            }
+        });
+        pgHeadersList.addEventListener('click', (e) => {
+            const removeBtn = e.target.closest('.remove-pg-header-btn');
+            if (!removeBtn) return;
+            removeBtn.closest('.pg-header-row').remove();
+            if (!pgHeadersList.querySelector('.pg-header-row')) {
+                pgHeadersList.innerHTML = `<div class="small text-muted">No request headers. Click <strong>+ Add Header</strong> to send headers such as <code>Authorization</code>.</div>`;
+            }
+            state.playgroundDirty = true;
+            updatePlaygroundCurl();
+        });
+        document.getElementById('playgroundBodyInput').addEventListener('input', () => {
+            state.playgroundDirty = true;
+            updatePlaygroundCurl();
+        });
+
         document.getElementById('copyPlaygroundCurlBtn').addEventListener('click', () => {
             const btn = document.getElementById('copyPlaygroundCurlBtn');
             const curlText = document.getElementById('playgroundCurlPreview').textContent;
@@ -2109,6 +2589,96 @@
             }
             syncFormToJson();
         });
+
+        function addRequestHeaderRow(defaultKey = '', defaultOp = 'equalTo', defaultValue = '') {
+            const list = document.getElementById('requestHeadersList');
+            if (!list.querySelector('.req-header-row')) {
+                list.innerHTML = '';
+            }
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = createRequestHeaderRowHtml(defaultKey, defaultOp, defaultValue).trim();
+            const row = wrapper.firstElementChild;
+            list.appendChild(row);
+            return row;
+        }
+
+        document.getElementById('addReqHeaderBtn').addEventListener('click', () => {
+            const row = addRequestHeaderRow('', 'equalTo', '');
+            row.querySelector('.rh-key').focus();
+            syncFormToJson();
+        });
+
+        document.getElementById('authPresetMenu').addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-auth-preset]');
+            if (!btn) return;
+            const preset = btn.dataset.authPreset;
+            if (preset === 'basic-auth') {
+                document.getElementById('basicAuthBox').classList.remove('hidden');
+                const userEl = document.getElementById('basicAuthUsernameInput');
+                const passEl = document.getElementById('basicAuthPasswordInput');
+                if (!userEl.value) userEl.value = 'user';
+                if (!passEl.value) passEl.value = 'secret';
+                userEl.focus();
+                syncFormToJson();
+                return;
+            }
+            if (preset === 'bearer-exact') {
+                const row = addRequestHeaderRow('Authorization', 'equalTo', 'Bearer my-secret-token');
+                row.querySelector('.rh-val').focus();
+            } else if (preset === 'bearer-regex') {
+                const row = addRequestHeaderRow('Authorization', 'matches', '^Bearer\\s+.+$');
+                row.querySelector('.rh-val').focus();
+            } else if (preset === 'api-key') {
+                const row = addRequestHeaderRow('X-Api-Key', 'equalTo', 'my-api-key');
+                row.querySelector('.rh-val').focus();
+            }
+            syncFormToJson();
+        });
+
+        document.getElementById('basicAuthUsernameInput').addEventListener('input', syncFormToJson);
+        document.getElementById('basicAuthPasswordInput').addEventListener('input', syncFormToJson);
+        document.getElementById('removeBasicAuthBtn').addEventListener('click', () => {
+            syncBasicAuthBox(null);
+            syncFormToJson();
+        });
+
+        const reqHeadersList = document.getElementById('requestHeadersList');
+        reqHeadersList.addEventListener('input', (e) => {
+            if (e.target.classList.contains('rh-key') || e.target.classList.contains('rh-val')) {
+                syncFormToJson();
+            }
+        });
+        reqHeadersList.addEventListener('change', (e) => {
+            if (e.target.classList.contains('rh-op')) {
+                const row = e.target.closest('.req-header-row');
+                const valInput = row.querySelector('.rh-val');
+                const isAbsent = e.target.value === 'absent';
+                valInput.disabled = isAbsent;
+                valInput.placeholder = getQueryParamValPlaceholder(e.target.value);
+                if (isAbsent) valInput.value = '';
+                syncFormToJson();
+            }
+        });
+        reqHeadersList.addEventListener('click', (e) => {
+            const removeBtn = e.target.closest('.remove-rh-btn');
+            if (!removeBtn) return;
+            removeBtn.closest('.req-header-row').remove();
+            if (!reqHeadersList.querySelector('.req-header-row')) {
+                reqHeadersList.innerHTML = `<div class="small text-muted py-2">No request headers. Click <strong>+ Auth Preset</strong> or <strong>+ Add Header</strong> to match incoming headers.</div>`;
+            }
+            syncFormToJson();
+        });
+
+        document.getElementById('reqBodyMatchTypeSelect').addEventListener('change', (e) => {
+            const op = e.target.value;
+            updateReqBodyPatternUI(op);
+            if (op !== 'none') {
+                document.getElementById('reqBodyPatternTextarea').focus();
+            }
+            syncFormToJson();
+        });
+
+        document.getElementById('reqBodyPatternTextarea').addEventListener('input', syncFormToJson);
 
         function addResponseHeaderRow(defaultKey = '', defaultValue = '') {
             const list = document.getElementById('responseHeadersList');
