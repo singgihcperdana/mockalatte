@@ -11,6 +11,7 @@ import com.mockalatte.repository.MockStubRepository;
 import com.mockalatte.repository.ProjectRepository;
 import com.mockalatte.repository.UserProjectAccessRepository;
 import com.mockalatte.repository.UserRepository;
+import com.mockalatte.wiremock.WireMockManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -32,6 +33,8 @@ public class ProjectService {
     private final UserProjectAccessRepository accessRepository;
     private final MockStubRepository mockStubRepository;
     private final MockalatteProperties properties;
+    private final WireMockManager wireMockManager;
+    private final RequestLogService requestLogService;
 
     @Transactional(readOnly = true)
     public List<ProjectResponse> listProjects(String currentUsername, boolean isAdmin) {
@@ -52,6 +55,12 @@ public class ProjectService {
 
     @Transactional(readOnly = true)
     public ProjectResponse getProject(UUID projectId, String currentUsername, boolean isAdmin) {
+        Project project = requireAccessibleProject(projectId, currentUsername, isAdmin);
+        return toResponse(project);
+    }
+
+    @Transactional(readOnly = true)
+    public Project requireAccessibleProject(UUID projectId, String currentUsername, boolean isAdmin) {
         Project project = findProjectOrThrow(projectId);
         if (!isAdmin) {
             User user = findUserByUsernameOrThrow(currentUsername);
@@ -59,7 +68,7 @@ public class ProjectService {
                 throw new AccessDeniedException("You do not have access to this project.");
             }
         }
-        return toResponse(project);
+        return project;
     }
 
     @Transactional(readOnly = true)
@@ -118,6 +127,7 @@ public class ProjectService {
         project.setEnabled(req.enabled());
 
         Project saved = projectRepository.save(project);
+        wireMockManager.syncProject(saved);
         return toResponse(saved);
     }
 
@@ -141,12 +151,15 @@ public class ProjectService {
         project.setEnabled(req.enabled());
 
         Project saved = projectRepository.save(project);
+        wireMockManager.syncProject(saved);
         return toResponse(saved);
     }
 
     @Transactional
     public void deleteProject(UUID id) {
         Project project = findProjectOrThrow(id);
+        wireMockManager.stopProject(id);
+        requestLogService.clearLogs(id);
         mockStubRepository.deleteByProjectId(id);
         accessRepository.deleteByIdProjectId(id);
         projectRepository.delete(project);
@@ -155,7 +168,8 @@ public class ProjectService {
     private ProjectResponse toResponse(Project project) {
         long activeCount = mockStubRepository.countByProjectIdAndEnabledTrue(project.getId());
         long totalCount = mockStubRepository.countByProjectId(project.getId());
-        return ProjectResponse.from(project, project.isEnabled(), activeCount, totalCount);
+        boolean running = wireMockManager.isRunning(project.getId());
+        return ProjectResponse.from(project, running, activeCount, totalCount);
     }
 
     private Project findProjectOrThrow(UUID id) {

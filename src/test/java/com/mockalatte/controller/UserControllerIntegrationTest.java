@@ -66,9 +66,9 @@ class UserControllerIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        accessRepository.deleteAll();
-        userRepository.deleteAll();
-        projectRepository.deleteAll();
+        accessRepository.deleteAllInBatch();
+        userRepository.deleteAllInBatch();
+        projectRepository.deleteAllInBatch();
 
         productProject = new Project();
         productProject.setName("product");

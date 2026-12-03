@@ -64,10 +64,10 @@ class ProjectControllerIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        mockStubRepository.deleteAll();
-        accessRepository.deleteAll();
-        userRepository.deleteAll();
-        projectRepository.deleteAll();
+        mockStubRepository.deleteAllInBatch();
+        accessRepository.deleteAllInBatch();
+        userRepository.deleteAllInBatch();
+        projectRepository.deleteAllInBatch();
 
         productProject = new Project();
         productProject.setName("product");
