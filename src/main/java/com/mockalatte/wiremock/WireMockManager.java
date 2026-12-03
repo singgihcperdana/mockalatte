@@ -75,7 +75,11 @@ public class WireMockManager {
                         .port(project.getPort())
                         .disableRequestJournal()
                         .templatingEnabled(true)
-                        .extensions(new ProjectServeEventListener(project.getId()))
+                        .globalTemplating(true)
+                        .extensions(
+                                new ProjectServeEventListener(project.getId()),
+                                new MockalatteTemplateHelpersExtension()
+                        )
         );
         server.start();
         servers.put(project.getId(), server);

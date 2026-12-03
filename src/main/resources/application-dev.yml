@@ -1,0 +1,14 @@
+# Development profile: serve static UI files directly from ./ui-prototype/ with caching disabled
+# Run with: mvn spring-boot:run -Dspring-boot.run.profiles=h2,dev
+spring:
+  web:
+    resources:
+      static-locations:
+        - file:./ui-prototype/
+        - classpath:/static/
+      cache:
+        period: 0
+        cachecontrol:
+          no-store: true
+      chain:
+        cache: false

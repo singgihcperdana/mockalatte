@@ -16,6 +16,10 @@
             </a>
 
             <div class="d-flex align-items-center gap-2 ms-auto flex-wrap">
+                <button type="button" id="openPlaygroundDrawerBtn" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" style="height: 32px;" data-bs-toggle="offcanvas" data-bs-target="#playgroundDrawer" aria-controls="playgroundDrawer" title="Open API Playground">
+                    <svg width="11" height="11" viewBox="0 0 16 16" fill="var(--sem-green-text)" aria-hidden="true"><path d="M4 3.2v9.6a.6.6 0 0 0 .92.51l7.6-4.8a.6.6 0 0 0 0-1.02L4.92 2.69A.6.6 0 0 0 4 3.2z"/></svg>
+                    <span>Playground</span>
+                </button>
                 <button type="button" id="navUsersBtn" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 32px; padding: 0;" title="Users &amp; Project Access" aria-label="Users &amp; Project Access">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
@@ -92,12 +96,6 @@
                             <li id="wsEditorTabItem" class="nav-item">
                                 <button type="button" class="nav-link active" data-ws-tab="editor">Mock Editor</button>
                             </li>
-                            <li id="wsPlaygroundTabItem" class="nav-item">
-                                <button type="button" class="nav-link d-inline-flex align-items-center gap-1" data-ws-tab="playground">
-                                    <svg width="11" height="11" viewBox="0 0 16 16" fill="var(--sem-green-text)" aria-hidden="true"><path d="M4 3.2v9.6a.6.6 0 0 0 .92.51l7.6-4.8a.6.6 0 0 0 0-1.02L4.92 2.69A.6.6 0 0 0 4 3.2z"/></svg>
-                                    <span>Playground</span>
-                                </button>
-                            </li>
                             <li id="wsLogsTabItem" class="nav-item">
                                 <button type="button" class="nav-link" data-ws-tab="logs">
                                     Request Logs <span id="logsCountChip" class="count-chip ms-1">0</span>
@@ -106,16 +104,6 @@
                         </ul>
 
                         <div class="d-flex align-items-center gap-2 pb-1 flex-wrap">
-                            <div class="d-inline-flex align-items-center gap-1">
-                                <span class="small text-secondary fw-medium">Base URL:</span>
-                                <button type="button" id="wsBaseUrlCopyBtn" class="port-badge d-inline-flex align-items-center gap-1" style="cursor: pointer;" title="Click to copy Base URL">
-                                    <span id="wsBaseUrlText">http://localhost:9001</span>
-                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
-                                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                                    </svg>
-                                </button>
-                            </div>
                             <span id="detailProjectMockCount" class="port-badge hidden">0 Active Mocks</span>
                             <button type="button" id="wsHeaderNewMockBtn" class="btn btn-soft btn-sm py-1 px-2 hidden" style="font-size: 12px;">+ New Mock</button>
                         </div>
@@ -415,100 +403,6 @@
                         </div>
                     </div>
 
-                    <!-- TAB CONTENT: PROJECT PLAYGROUND -->
-                    <div id="wsPlaygroundPane" class="workspace-content hidden">
-                        <div class="card">
-                            <div class="card-body p-4 d-flex flex-column gap-3">
-                                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-2 border-bottom">
-                                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                                        <label for="playgroundPresetSelect" class="small fw-semibold text-secondary mb-0">Load Mock Preset:</label>
-                                        <select id="playgroundPresetSelect" class="form-select form-select-sm" style="width: auto; min-width: 220px; max-width: 340px;"></select>
-                                    </div>
-                                    <span class="small text-secondary">Tests against all <strong>Active</strong> mocks in this project by <strong>Priority</strong>.</span>
-                                </div>
-
-                                <div class="d-flex align-items-center gap-2 flex-wrap">
-                                    <select id="playgroundMethodSelect" class="form-select form-select-sm" style="width: 105px;">
-                                        <option value="GET">GET</option>
-                                        <option value="POST">POST</option>
-                                        <option value="PUT">PUT</option>
-                                        <option value="PATCH">PATCH</option>
-                                        <option value="DELETE">DELETE</option>
-                                    </select>
-                                    <div class="input-group input-group-sm flex-grow-1" style="min-width: 240px;">
-                                        <span id="playgroundBaseUrl" class="input-group-text mono" style="background: #FBF7F3; color: var(--coffee-text);">http://localhost:9001</span>
-                                        <input id="playgroundUrlInput" type="text" class="form-control mono" placeholder="/api/v1/products?category=coffee">
-                                    </div>
-                                </div>
-
-                                <div class="border rounded p-2" style="background: #FFFFFF; border-color: var(--border) !important;">
-                                    <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
-                                        <span class="small fw-semibold text-secondary">Authorization</span>
-                                        <select id="playgroundAuthTypeSelect" class="form-select form-select-sm" style="width: auto; min-width: 165px;">
-                                            <option value="none">None</option>
-                                            <option value="bearer">Bearer Token</option>
-                                            <option value="basic">Basic Auth</option>
-                                            <option value="apikey">API Key Header</option>
-                                        </select>
-                                    </div>
-                                    <div id="playgroundAuthBearerFields" class="mt-2 hidden">
-                                        <input id="playgroundBearerTokenInput" type="text" class="form-control form-control-sm mono" placeholder="Token (sent as Authorization: Bearer <token>)">
-                                    </div>
-                                    <div id="playgroundAuthBasicFields" class="row g-2 mt-1 hidden">
-                                        <div class="col-sm-6">
-                                            <input id="playgroundBasicUserInput" type="text" class="form-control form-control-sm mono" placeholder="Username">
-                                        </div>
-                                        <div class="col-sm-6">
-                                            <input id="playgroundBasicPassInput" type="text" class="form-control form-control-sm mono" placeholder="Password">
-                                        </div>
-                                    </div>
-                                    <div id="playgroundAuthApiKeyFields" class="row g-2 mt-1 hidden">
-                                        <div class="col-sm-5">
-                                            <input id="playgroundApiKeyNameInput" type="text" class="form-control form-control-sm mono" placeholder="Header Name (e.g. X-Api-Key)" value="X-Api-Key">
-                                        </div>
-                                        <div class="col-sm-7">
-                                            <input id="playgroundApiKeyValInput" type="text" class="form-control form-control-sm mono" placeholder="API key value">
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="border rounded p-2" style="background: #FFFFFF; border-color: var(--border) !important;">
-                                    <div class="d-flex align-items-center justify-content-between gap-2">
-                                        <span class="small fw-semibold text-secondary">Request Headers</span>
-                                        <button type="button" id="addPlaygroundHeaderBtn" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 11.5px;">+ Add Header</button>
-                                    </div>
-                                    <div id="playgroundHeadersList" class="d-flex flex-column gap-2"></div>
-                                </div>
-
-                                <div class="border rounded p-2" style="background: #FFFFFF; border-color: var(--border) !important;">
-                                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2 flex-wrap">
-                                        <div class="d-flex align-items-center gap-2">
-                                            <label for="playgroundBodyInput" class="small fw-semibold text-secondary mb-0">Request Body</label>
-                                            <span id="playgroundBodyBadge" class="sem-badge badge-muted">Empty</span>
-                                        </div>
-                                        <button type="button" id="formatPlaygroundBodyBtn" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 11.5px;">Format JSON</button>
-                                    </div>
-                                    <div class="json-hl-wrap sm">
-                                        <pre id="playgroundBodyHighlight" class="json-hl-backdrop" aria-hidden="true"></pre>
-                                        <textarea id="playgroundBodyInput" class="form-control json-editor json-editor-sm json-hl-input" style="min-height: 110px;" rows="4" spellcheck="false" placeholder='{"amount": 10000}'></textarea>
-                                    </div>
-                                </div>
-
-                                <div class="d-flex align-items-start justify-content-between gap-2 px-2 py-2 rounded border" style="background: #FBF7F3; border-color: var(--border) !important;">
-                                    <code id="playgroundCurlPreview" class="small mono flex-grow-1" style="color: var(--coffee-text); white-space: pre-wrap; word-break: break-all; max-height: 160px; overflow-y: auto;"></code>
-                                    <button type="button" id="copyPlaygroundCurlBtn" class="btn btn-outline-secondary btn-sm py-0 px-2 flex-shrink-0" style="font-size: 11px; white-space: nowrap;">Copy cURL</button>
-                                </div>
-
-                                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-                                    <button type="button" id="playgroundResetBtn" class="btn btn-outline-secondary btn-sm" title="Reset request fields from selected preset">Reset</button>
-                                    <button type="button" id="playgroundSendBtn" class="btn btn-primary btn-sm px-3">Send Request</button>
-                                </div>
-
-                                <div id="playgroundResultBox" class="border rounded p-3 bg-white hidden" style="border-color: var(--border) !important;"></div>
-                            </div>
-                        </div>
-                    </div>
-
                     <!-- TAB CONTENT: REQUEST LOGS -->
                     <div id="wsLogsPane" class="workspace-content position-relative hidden">
                         <div id="logsLoadingOverlay" class="logs-loading-overlay hidden" role="status" aria-live="polite">
@@ -623,6 +517,108 @@
         </div>
     </div>
 
+    <!-- PLAYGROUND SLIDE-OVER DRAWER (OFFCANVAS) -->
+    <div class="offcanvas offcanvas-end offcanvas-coffee" tabindex="-1" id="playgroundDrawer" aria-labelledby="playgroundDrawerTitle" style="--bs-offcanvas-width: 720px;">
+        <div class="offcanvas-header">
+            <div class="d-flex align-items-center gap-2">
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="#6EE7B7" aria-hidden="true"><path d="M4 3.2v9.6a.6.6 0 0 0 .92.51l7.6-4.8a.6.6 0 0 0 0-1.02L4.92 2.69A.6.6 0 0 0 4 3.2z"/></svg>
+                <h2 id="playgroundDrawerTitle" class="offcanvas-title h6 fw-bold mb-0">API Playground</h2>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
+        <div class="offcanvas-body d-flex flex-column gap-3">
+            <div class="row g-2 pb-2 border-bottom">
+                <div class="col-sm-5">
+                    <label for="playgroundProjectSelect" class="form-label mb-1 small">Project</label>
+                    <select id="playgroundProjectSelect" class="form-select form-select-sm"></select>
+                </div>
+                <div class="col-sm-7">
+                    <label for="playgroundPresetSelect" class="form-label mb-1 small">Load Mock Preset</label>
+                    <select id="playgroundPresetSelect" class="form-select form-select-sm"></select>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <select id="playgroundMethodSelect" class="form-select form-select-sm" style="width: 105px;">
+                    <option value="GET">GET</option>
+                    <option value="POST">POST</option>
+                    <option value="PUT">PUT</option>
+                    <option value="PATCH">PATCH</option>
+                    <option value="DELETE">DELETE</option>
+                </select>
+                <div class="input-group input-group-sm flex-grow-1" style="min-width: 240px;">
+                    <span id="playgroundBaseUrl" class="input-group-text mono" style="background: #FBF7F3; color: var(--coffee-text);">http://localhost:9001</span>
+                    <input id="playgroundUrlInput" type="text" class="form-control mono" placeholder="/api/v1/products?category=coffee">
+                </div>
+            </div>
+
+            <div class="border rounded p-2" style="background: #FFFFFF; border-color: var(--border) !important;">
+                <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                    <span class="small fw-semibold text-secondary">Authorization</span>
+                    <select id="playgroundAuthTypeSelect" class="form-select form-select-sm" style="width: auto; min-width: 165px;">
+                        <option value="none">None</option>
+                        <option value="bearer">Bearer Token</option>
+                        <option value="basic">Basic Auth</option>
+                        <option value="apikey">API Key Header</option>
+                    </select>
+                </div>
+                <div id="playgroundAuthBearerFields" class="mt-2 hidden">
+                    <input id="playgroundBearerTokenInput" type="text" class="form-control form-control-sm mono" placeholder="Token (sent as Authorization: Bearer <token>)">
+                </div>
+                <div id="playgroundAuthBasicFields" class="row g-2 mt-1 hidden">
+                    <div class="col-sm-6">
+                        <input id="playgroundBasicUserInput" type="text" class="form-control form-control-sm mono" placeholder="Username">
+                    </div>
+                    <div class="col-sm-6">
+                        <input id="playgroundBasicPassInput" type="text" class="form-control form-control-sm mono" placeholder="Password">
+                    </div>
+                </div>
+                <div id="playgroundAuthApiKeyFields" class="row g-2 mt-1 hidden">
+                    <div class="col-sm-5">
+                        <input id="playgroundApiKeyNameInput" type="text" class="form-control form-control-sm mono" placeholder="Header Name (e.g. X-Api-Key)" value="X-Api-Key">
+                    </div>
+                    <div class="col-sm-7">
+                        <input id="playgroundApiKeyValInput" type="text" class="form-control form-control-sm mono" placeholder="API key value">
+                    </div>
+                </div>
+            </div>
+
+            <div class="border rounded p-2" style="background: #FFFFFF; border-color: var(--border) !important;">
+                <div class="d-flex align-items-center justify-content-between gap-2">
+                    <span class="small fw-semibold text-secondary">Request Headers</span>
+                    <button type="button" id="addPlaygroundHeaderBtn" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 11.5px;">+ Add Header</button>
+                </div>
+                <div id="playgroundHeadersList" class="d-flex flex-column gap-2"></div>
+            </div>
+
+            <div class="border rounded p-2" style="background: #FFFFFF; border-color: var(--border) !important;">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-2 flex-wrap">
+                    <div class="d-flex align-items-center gap-2">
+                        <label for="playgroundBodyInput" class="small fw-semibold text-secondary mb-0">Request Body</label>
+                        <span id="playgroundBodyBadge" class="sem-badge badge-muted">Empty</span>
+                    </div>
+                    <button type="button" id="formatPlaygroundBodyBtn" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 11.5px;">Format JSON</button>
+                </div>
+                <div class="json-hl-wrap sm">
+                    <pre id="playgroundBodyHighlight" class="json-hl-backdrop" aria-hidden="true"></pre>
+                    <textarea id="playgroundBodyInput" class="form-control json-editor json-editor-sm json-hl-input" style="min-height: 110px;" rows="4" spellcheck="false" placeholder='{"amount": 10000}'></textarea>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-start justify-content-between gap-2 px-2 py-2 rounded border" style="background: #FBF7F3; border-color: var(--border) !important;">
+                <code id="playgroundCurlPreview" class="small mono flex-grow-1" style="color: var(--coffee-text); white-space: pre-wrap; word-break: break-all; max-height: 160px; overflow-y: auto;"></code>
+                <button type="button" id="copyPlaygroundCurlBtn" class="btn btn-outline-secondary btn-sm py-0 px-2 flex-shrink-0" style="font-size: 11px; white-space: nowrap;">Copy cURL</button>
+            </div>
+
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <button type="button" id="playgroundResetBtn" class="btn btn-outline-secondary btn-sm" title="Reset request fields from selected preset">Reset</button>
+                <button type="button" id="playgroundSendBtn" class="btn btn-primary btn-sm px-3">Send Request</button>
+            </div>
+
+            <div id="playgroundResultBox" class="border rounded p-3 bg-white hidden" style="border-color: var(--border) !important;"></div>
+        </div>
+    </div>
+
     <!-- ADD NEW PROJECT MODAL (BOOTSTRAP MODAL) -->
     <div class="modal fade" id="newProjectModal" tabindex="-1" aria-labelledby="newProjectModalTitle" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
@@ -717,6 +713,6 @@
     </div>
 
     <script src="./vendor/bootstrap/bootstrap.bundle.min.js"></script>
-    <script src="./preview.js"></script>
+    <script src="./app.js"></script>
 </body>
 </html>

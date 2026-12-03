@@ -1,10 +1,13 @@
 package com.mockalatte.controller;
 
 import com.mockalatte.dto.request.CreateProjectRequest;
+import com.mockalatte.dto.request.PlaygroundRequest;
 import com.mockalatte.dto.request.UpdateProjectRequest;
 import com.mockalatte.dto.response.ApiResponse;
+import com.mockalatte.dto.response.PlaygroundResponse;
 import com.mockalatte.dto.response.PortCheckResponse;
 import com.mockalatte.dto.response.ProjectResponse;
+import com.mockalatte.service.PlaygroundService;
 import com.mockalatte.service.ProjectService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +34,7 @@ import java.util.UUID;
 public class ProjectController {
 
     private final ProjectService projectService;
+    private final PlaygroundService playgroundService;
 
     @GetMapping
     public ApiResponse<List<ProjectResponse>> listProjects(Authentication authentication) {
@@ -72,6 +76,16 @@ public class ProjectController {
     public ApiResponse<Void> deleteProject(@PathVariable UUID id) {
         projectService.deleteProject(id);
         return ApiResponse.ok(null);
+    }
+
+    @PostMapping("/{id}/playground")
+    public ApiResponse<PlaygroundResponse> executePlayground(
+            @PathVariable UUID id,
+            @Valid @RequestBody PlaygroundRequest request,
+            Authentication authentication
+    ) {
+        return ApiResponse.ok(playgroundService.execute(
+                id, request, authentication.getName(), isAdmin(authentication)));
     }
 
     private boolean isAdmin(Authentication authentication) {

@@ -15,6 +15,10 @@ public interface MockStubRepository extends JpaRepository<MockStub, UUID> {
 
     Optional<MockStub> findByIdAndProjectId(UUID id, UUID projectId);
 
+    boolean existsByProjectIdAndNameIgnoreCase(UUID projectId, String name);
+
+    boolean existsByProjectIdAndNameIgnoreCaseAndIdNot(UUID projectId, String name, UUID id);
+
     long countByProjectId(UUID projectId);
 
     long countByProjectIdAndEnabledTrue(UUID projectId);

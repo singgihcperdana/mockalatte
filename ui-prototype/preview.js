@@ -402,6 +402,14 @@
         return db.projects.find(p => p.id === id) || null;
     }
 
+    function slugifyProjectName(name) {
+        return String(name || 'service')
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '') || 'service';
+    }
+
     function escapeHtml(str) {
         if (str === null || str === undefined) return '';
         return String(str)
@@ -606,19 +614,6 @@
             document.getElementById('breadcrumbMockLabel').textContent = currentStub ? currentStub.name : 'New Mock';
         }
 
-        const baseUrlBtn = document.getElementById('wsBaseUrlCopyBtn');
-        const baseUrlText = document.getElementById('wsBaseUrlText');
-        if (baseUrlBtn && baseUrlText) {
-            const baseUrl = `http://localhost:${proj.port}`;
-            const isRunning = proj.enabled && proj.running;
-            baseUrlText.textContent = baseUrl;
-            baseUrlBtn.dataset.baseUrl = baseUrl;
-            baseUrlBtn.style.opacity = isRunning ? '1' : '0.6';
-            baseUrlBtn.title = isRunning
-                ? `Click to copy Base URL (${baseUrl})`
-                : `Base URL (${baseUrl}) — port stopped. Click to copy`;
-        }
-
         if (isProjectCtx && state.activeWsTab === 'editor') {
             state.activeWsTab = 'detail';
         } else if (!isProjectCtx && state.activeWsTab === 'detail') {
@@ -735,14 +730,15 @@
                 document.getElementById('mockPriorityInput').value = 1;
                 document.getElementById('mockMethodSelect').value = 'GET';
                 document.getElementById('mockMatchTypeSelect').value = 'urlPath';
-                document.getElementById('mockUrlInput').value = `/api/v1/${proj.name}/sample`;
+                const defaultSamplePath = `/api/${slugifyProjectName(proj.name)}/sample`;
+                document.getElementById('mockUrlInput').value = defaultSamplePath;
                 setMockStatusSelectValue(200);
                 document.getElementById('mockDelayInput').value = 0;
                 document.getElementById('mockEnabledCheckbox').checked = true;
                 const defaultJson = JSON.stringify({
                     name: 'New Mock Endpoint',
                     priority: 1,
-                    request: { method: 'GET', urlPath: `/api/v1/${proj.name}/sample` },
+                    request: { method: 'GET', urlPath: defaultSamplePath },
                     response: {
                         status: 200,
                         headers: { 'Content-Type': 'application/json' },
@@ -2568,14 +2564,6 @@
 
         document.getElementById('breadcrumbProjectBtn').addEventListener('click', openProjectContext);
         document.getElementById('wsHeaderNewMockBtn').addEventListener('click', openNewMockContext);
-        document.getElementById('wsBaseUrlCopyBtn').addEventListener('click', () => {
-            const btn = document.getElementById('wsBaseUrlCopyBtn');
-            const url = btn.dataset.baseUrl || '';
-            if (!url) return;
-            copyTextToClipboard(url)
-                .then(() => showToast(`Copied Base URL: ${url}`))
-                .catch(() => showToast('Unable to copy Base URL', true));
-        });
 
         // Workspace Tabs
         document.querySelectorAll('[data-ws-tab]').forEach(btn => {

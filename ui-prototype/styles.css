@@ -181,6 +181,16 @@ code {
     padding: 12px 20px;
 }
 
+.offcanvas-coffee .offcanvas-header {
+    background-color: var(--brand-primary);
+    color: #fff;
+    padding: 14px 20px;
+}
+.offcanvas-coffee .offcanvas-body {
+    background-color: var(--bg-app);
+    padding: 18px 20px;
+}
+
 .dropdown-menu {
     border-color: var(--border);
 }
@@ -443,6 +453,15 @@ button.user-chip:hover {
     color: var(--brand-primary);
     border: 1px solid rgba(198, 139, 89, 0.42);
     flex-shrink: 0;
+}
+
+.tree-project-actions {
+    display: none;
+    flex-shrink: 0;
+}
+.tree-project-header:hover .tree-project-actions,
+.tree-project-header:focus-within .tree-project-actions {
+    display: inline-flex;
 }
 
 .tree-icon-btn {

@@ -1,5 +1,8 @@
 package com.mockalatte.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
 import com.mockalatte.dto.request.SaveMockStubRequest;
 import com.mockalatte.dto.response.MockStubResponse;
@@ -20,6 +23,7 @@ public class MockStubService {
     private final MockStubRepository mockStubRepository;
     private final ProjectService projectService;
     private final WireMockManager wireMockManager;
+    private final ObjectMapper objectMapper;
 
     @Transactional(readOnly = true)
     public List<MockStubResponse> listStubs(UUID projectId, String username, boolean isAdmin) {
@@ -38,6 +42,7 @@ public class MockStubService {
     @Transactional
     public MockStubResponse createStub(UUID projectId, SaveMockStubRequest req, String username, boolean isAdmin) {
         projectService.requireAccessibleProject(projectId, username, isAdmin);
+        validateUniqueMockName(projectId, req.name(), null);
         validateMappingJson(req.mappingJson());
 
         MockStub stub = new MockStub();
@@ -45,6 +50,8 @@ public class MockStubService {
         applyRequest(stub, req);
 
         MockStub saved = mockStubRepository.save(stub);
+        saved.setMappingJson(withStubIdInMappingJson(saved.getId(), saved.getMappingJson()));
+        saved = mockStubRepository.save(saved);
         wireMockManager.syncStub(saved);
         return MockStubResponse.from(saved);
     }
@@ -52,10 +59,12 @@ public class MockStubService {
     @Transactional
     public MockStubResponse updateStub(UUID projectId, UUID stubId, SaveMockStubRequest req, String username, boolean isAdmin) {
         projectService.requireAccessibleProject(projectId, username, isAdmin);
+        validateUniqueMockName(projectId, req.name(), stubId);
         validateMappingJson(req.mappingJson());
 
         MockStub stub = findStubOrThrow(projectId, stubId);
         applyRequest(stub, req);
+        stub.setMappingJson(withStubIdInMappingJson(stub.getId(), req.mappingJson()));
 
         MockStub saved = mockStubRepository.save(stub);
         wireMockManager.syncStub(saved);
@@ -96,6 +105,35 @@ public class MockStubService {
         stub.setDelayMs(req.delayMs() != null ? req.delayMs() : 0);
         stub.setEnabled(req.enabled());
         stub.setMappingJson(req.mappingJson());
+    }
+
+    private String withStubIdInMappingJson(UUID stubId, String mappingJson) {
+        try {
+            JsonNode node = objectMapper.readTree(mappingJson);
+            if (node instanceof ObjectNode orig) {
+                ObjectNode ordered = objectMapper.createObjectNode();
+                ordered.put("id", stubId.toString());
+                orig.fields().forEachRemaining(entry -> {
+                    if (!"id".equals(entry.getKey())) {
+                        ordered.set(entry.getKey(), entry.getValue());
+                    }
+                });
+                return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(ordered);
+            }
+        } catch (Exception ignored) {
+            // keep validated mappingJson as-is if unexpected JSON structure
+        }
+        return mappingJson;
+    }
+
+    private void validateUniqueMockName(UUID projectId, String rawName, UUID excludeStubId) {
+        String trimmed = rawName == null ? "" : rawName.trim();
+        boolean duplicate = excludeStubId == null
+                ? mockStubRepository.existsByProjectIdAndNameIgnoreCase(projectId, trimmed)
+                : mockStubRepository.existsByProjectIdAndNameIgnoreCaseAndIdNot(projectId, trimmed, excludeStubId);
+        if (duplicate) {
+            throw new IllegalArgumentException("Mock name \"" + trimmed + "\" already exists in this project.");
+        }
     }
 
     private void validateMappingJson(String mappingJson) {
