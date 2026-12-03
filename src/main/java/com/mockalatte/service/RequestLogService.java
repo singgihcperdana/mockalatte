@@ -2,6 +2,8 @@ package com.mockalatte.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mockalatte.config.MockalatteProperties;
+import com.mockalatte.dto.response.GlobalRequestLogEntry;
+import com.mockalatte.dto.response.ProjectResponse;
 import com.mockalatte.dto.response.RequestLogEntry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -46,6 +48,19 @@ public class RequestLogService {
         while (deque.size() > maxEntries) {
             deque.pollLast();
         }
+    }
+
+    public List<GlobalRequestLogEntry> getGlobalLogs(List<ProjectResponse> projects, String filter, UUID stubId) {
+        if (projects == null || projects.isEmpty()) {
+            return List.of();
+        }
+        int limit = getMaxCacheEntries();
+        return projects.stream()
+                .flatMap(project -> getLogs(project.id(), filter, stubId).stream()
+                        .map(entry -> GlobalRequestLogEntry.from(project, entry)))
+                .sorted(Comparator.comparing(GlobalRequestLogEntry::time, Comparator.nullsLast(Comparator.reverseOrder())))
+                .limit(limit)
+                .toList();
     }
 
     public List<RequestLogEntry> getLogs(UUID projectId, String filter, UUID stubId) {

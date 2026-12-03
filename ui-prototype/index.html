@@ -68,6 +68,15 @@
 
             <!-- RIGHT WORKSPACE -->
             <main class="main-panel">
+                <div class="ws-top-logbar d-flex align-items-center justify-content-end gap-2">
+                    <button type="button" id="wsOpenLogsBtn" class="btn btn-dark btn-sm d-inline-flex align-items-center" style="gap: 6px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                        </svg>
+                        <span>Request Logs</span>
+                    </button>
+                </div>
+
                 <div id="emptyProjectWorkspace" class="workspace-content hidden">
                     <div class="empty-box mx-auto mt-5" style="max-width: 520px;">
                         <h2 class="h5 fw-bold text-dark">No Accessible Projects Yet</h2>
@@ -76,29 +85,18 @@
                 </div>
 
                 <div id="activeProjectWorkspace" class="d-flex flex-column flex-grow-1 min-vh-0" style="min-height:0;">
-                    <!-- BREADCRUMB (TOP-LEFT ABOVE WORKSPACE TABS) -->
-                    <div id="wsBreadcrumb" class="small text-secondary hidden" style="margin: 10px 22px 0;">
-                        <button type="button" id="breadcrumbProjectBtn" class="btn btn-link btn-sm p-0 fw-semibold text-decoration-none align-baseline" style="color: var(--brand-primary); font-size: 12.5px;">product</button>
-                        <span class="mx-1">/</span>
-                        <span id="breadcrumbMockLabel" class="fw-medium text-dark">Get Product List</span>
-                    </div>
-
-                    <!-- WORKSPACE TABS -->
+                    <!-- WORKSPACE HEADER -->
                     <div class="workspace-header d-flex align-items-center justify-content-between flex-wrap gap-2">
-                        <ul class="nav nav-tabs ws-tabs">
-                            <li id="wsDetailTabItem" class="nav-item hidden">
-                                <button type="button" class="nav-link" data-ws-tab="detail">Project Details</button>
-                            </li>
-                            <li id="wsEditorTabItem" class="nav-item">
-                                <button type="button" class="nav-link active" data-ws-tab="editor">Mock Editor</button>
-                            </li>
-                            <li id="wsLogsTabItem" class="nav-item">
-                                <button type="button" class="nav-link" data-ws-tab="logs">Request Logs</button>
-                            </li>
-                        </ul>
-
-                        <div class="d-flex align-items-center gap-2 pb-1 flex-wrap">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <div id="wsBreadcrumb" class="small text-secondary hidden">
+                                <button type="button" id="breadcrumbProjectBtn" class="btn btn-link btn-sm p-0 fw-semibold text-decoration-none align-baseline" style="color: var(--brand-primary); font-size: 12.5px;">product</button>
+                                <span class="mx-1">/</span>
+                                <span id="breadcrumbMockLabel" class="fw-medium text-dark">Get Product List</span>
+                            </div>
                             <span id="detailProjectMockCount" class="port-badge hidden">0 Active Mocks</span>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-2 ms-auto flex-wrap">
                             <button type="button" id="wsHeaderNewMockBtn" class="btn btn-soft btn-sm py-1 px-2 hidden" style="font-size: 12px;">+ New Mock</button>
                         </div>
                     </div>
@@ -397,42 +395,59 @@
                         </div>
                     </div>
 
-                    <!-- TAB CONTENT: REQUEST LOGS -->
-                    <div id="wsLogsPane" class="workspace-content position-relative hidden">
-                        <div id="logsLoadingOverlay" class="logs-loading-overlay hidden" role="status" aria-live="polite">
-                            <div class="logs-loading-box">
-                                <span class="spinner-border spinner-border-sm" style="color: var(--brand-primary);" aria-hidden="true"></span>
-                                <span>Loading request logs...</span>
-                            </div>
-                        </div>
-                        <div class="d-flex flex-column gap-3">
-                            <div class="card">
-                                <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 px-3">
-                                    <select id="logFilterSelect" class="form-select form-select-sm" style="width: auto;">
-                                        <option value="all">All Requests</option>
-                                        <option value="matched">Matched Only</option>
-                                        <option value="unmatched">Unmatched Only</option>
-                                    </select>
-                                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                                        <div class="form-check form-check-inline d-inline-flex align-items-center gap-1 mb-0 me-1">
-                                            <input id="autoRefreshLogsCheckbox" type="checkbox" class="form-check-input mt-0">
-                                            <label for="autoRefreshLogsCheckbox" class="form-check-label small fw-medium">Auto-refresh (5s)</label>
-                                            <span id="autoRefreshSpinner" class="spinner-border spinner-border-sm hidden" style="width: 12px; height: 12px; color: var(--brand-primary);" aria-hidden="true"></span>
-                                        </div>
-                                        <button type="button" id="refreshLogsBtn" class="btn btn-outline-secondary btn-sm">Refresh</button>
-                                        <button type="button" id="clearLogsBtn" class="btn btn-outline-danger btn-sm">Clear Logs</button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div id="logListContainer" class="d-flex flex-column gap-2"></div>
-                        </div>
-                    </div>
                 </div>
             </main>
         </div>
 
-        <!-- VIEW 2: USERS & PROJECT ACCESS (ADMIN ONLY) -->
+        <!-- VIEW 2: GLOBAL REQUEST LOGS -->
+        <div id="logsView" class="workspace-content position-relative hidden" style="flex:1; overflow-y:auto;">
+            <div id="logsLoadingOverlay" class="logs-loading-overlay hidden" role="status" aria-live="polite">
+                <div class="logs-loading-box">
+                    <span class="spinner-border spinner-border-sm" style="color: var(--brand-primary);" aria-hidden="true"></span>
+                    <span>Loading request logs...</span>
+                </div>
+            </div>
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" id="backFromLogsBtn" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center justify-content-center" style="width: 30px; height: 30px; padding: 0;" title="Back to Projects" aria-label="Back to Projects">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="15 18 9 12 15 6"/>
+                        </svg>
+                    </button>
+                    <h1 class="h6 fw-bold mb-0" style="color: var(--brand-primary);">Request Logs</h1>
+                </div>
+            </div>
+            <div class="d-flex flex-column gap-3">
+                <div class="card">
+                    <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 px-3">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <select id="globalLogProjectSelect" class="form-select form-select-sm" style="width: auto; min-width: 170px;" aria-label="Filter by Project"></select>
+                            <select id="globalLogStubSelect" class="form-select form-select-sm" style="width: auto; min-width: 170px;" aria-label="Filter by Mock">
+                                <option value="">All Mocks</option>
+                            </select>
+                            <select id="logFilterSelect" class="form-select form-select-sm" style="width: auto;" aria-label="Filter by Match Status">
+                                <option value="all">All Requests</option>
+                                <option value="matched">Matched Only</option>
+                                <option value="unmatched">Unmatched Only</option>
+                            </select>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <div class="form-check form-check-inline d-inline-flex align-items-center gap-1 mb-0 me-1">
+                                <input id="autoRefreshLogsCheckbox" type="checkbox" class="form-check-input mt-0">
+                                <label id="autoRefreshLogsLabel" for="autoRefreshLogsCheckbox" class="form-check-label small fw-medium" style="font-variant-numeric: tabular-nums;">Auto-refresh (5s)</label>
+                                <span id="autoRefreshSpinner" class="spinner-border spinner-border-sm hidden" style="width: 12px; height: 12px; color: var(--brand-primary);" aria-hidden="true"></span>
+                            </div>
+                            <button type="button" id="refreshLogsBtn" class="btn btn-outline-secondary btn-sm">Refresh</button>
+                            <button type="button" id="clearLogsBtn" class="btn btn-outline-danger btn-sm">Clear Logs</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="logListContainer" class="d-flex flex-column gap-2"></div>
+            </div>
+        </div>
+
+        <!-- VIEW 3: USERS & PROJECT ACCESS (ADMIN ONLY) -->
         <div id="usersView" class="workspace-content hidden" style="flex:1; overflow-y:auto;">
             <div class="d-flex align-items-center gap-2 mb-3">
                 <button type="button" id="backToProjectsBtn" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center justify-content-center" style="width: 30px; height: 30px; padding: 0;" title="Back to Projects" aria-label="Back to Projects">

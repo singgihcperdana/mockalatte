@@ -134,13 +134,15 @@
     const state = {
         currentUser: null,
         currentUsername: '',
-        activeView: 'projects', // 'projects' | 'users'
+        activeView: 'projects', // 'projects' | 'logs' | 'users'
         contextLevel: 'project', // 'project' | 'mock'
-        activeWsTab: 'detail',   // 'detail' | 'editor' | 'logs'
+        activeWsTab: 'detail',   // 'detail' | 'editor'
         activeProjectId: null,
+        globalLogProjectId: null,
+        globalLogStubId: '',
         playgroundProjectId: null,
         editingStubId: null,
-        logFilter: 'all',        // 'all' | 'matched' | 'unmatched' | 'mock'
+        logFilter: 'all',        // 'all' | 'matched' | 'unmatched'
         activeEditorTab: 'body', // 'params' | 'reqHeaders' | 'reqBody' | 'body' | 'headers'
         lastFocusedHeaderValueInput: null,
         urlInputTouched: false,
@@ -195,10 +197,18 @@
 
     async function loadProjectLogs(projectId, filter = null, stubId = null) {
         if (!projectId) return;
-        const f = filter || state.logFilter || 'all';
+        if (projectId === '__all__') {
+            const f = filter || state.logFilter || 'all';
+            const params = new URLSearchParams({ filter: f });
+            const logs = await apiFetch(`/logs?${params.toString()}`);
+            db.logs['__all__'] = logs || [];
+            return;
+        }
+        const effectiveStubId = stubId !== null ? stubId : state.globalLogStubId;
+        const f = effectiveStubId ? 'mock' : (filter || state.logFilter || 'all');
         const params = new URLSearchParams({ filter: f });
-        if (f === 'mock' && (stubId || state.editingStubId)) {
-            params.set('stubId', stubId || state.editingStubId);
+        if (effectiveStubId) {
+            params.set('stubId', effectiveStubId);
         }
         const logs = await apiFetch(`/projects/${projectId}/logs?${params.toString()}`);
         db.logs[projectId] = logs || [];
@@ -336,11 +346,14 @@
             state.activeView = 'projects';
         }
 
+        const isLogsView = state.activeView === 'logs';
         const isUsersView = state.activeView === 'users';
+
         navUsersBtn.classList.toggle('btn-primary', isUsersView);
         navUsersBtn.classList.toggle('btn-outline-secondary', !isUsersView);
 
-        document.getElementById('workspaceView').classList.toggle('hidden', isUsersView);
+        document.getElementById('workspaceView').classList.toggle('hidden', state.activeView !== 'projects');
+        document.getElementById('logsView').classList.toggle('hidden', !isLogsView);
         document.getElementById('usersView').classList.toggle('hidden', !isUsersView);
     }
 
@@ -467,16 +480,11 @@
         const proj = getProjectById(state.activeProjectId);
         const currentStub = state.editingStubId ? db.stubs.find(s => s.id === state.editingStubId) : null;
 
-        // Context-aware tabs:
-        // - Project level: Project Details | Request Logs (+ New Mock button)
-        // - Mock level (edit): Mock Editor | Request Logs (with breadcrumb back to Project)
-        // - Mock level (new): Mock Editor only (with breadcrumb back to Project)
+        // Context-aware workspace header & panes:
+        // - Project level: Project Details (+ New Mock button)
+        // - Mock level (edit/new): Mock Editor (with breadcrumb back to Project)
         const isProjectCtx = state.contextLevel === 'project';
-        const showLogsTab = isProjectCtx || Boolean(currentStub);
 
-        document.getElementById('wsDetailTabItem').classList.toggle('hidden', !isProjectCtx);
-        document.getElementById('wsEditorTabItem').classList.toggle('hidden', isProjectCtx);
-        document.getElementById('wsLogsTabItem').classList.toggle('hidden', !showLogsTab);
         document.getElementById('detailProjectMockCount').classList.toggle('hidden', !isProjectCtx);
         document.getElementById('wsHeaderNewMockBtn').classList.toggle('hidden', !isProjectCtx && !currentStub);
 
@@ -487,25 +495,13 @@
             document.getElementById('breadcrumbMockLabel').textContent = currentStub ? currentStub.name : 'New Mock';
         }
 
-        if (isProjectCtx && state.activeWsTab === 'editor') {
-            state.activeWsTab = 'detail';
-        } else if (!isProjectCtx && state.activeWsTab === 'detail') {
-            state.activeWsTab = 'editor';
-        }
-        if (!showLogsTab && state.activeWsTab === 'logs') {
-            state.activeWsTab = 'editor';
-        }
+        state.activeWsTab = isProjectCtx ? 'detail' : 'editor';
 
-        document.querySelectorAll('[data-ws-tab]').forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.wsTab === state.activeWsTab);
-        });
-        document.getElementById('wsDetailPane').classList.toggle('hidden', !isProjectCtx || state.activeWsTab !== 'detail');
-        document.getElementById('wsEditorPane').classList.toggle('hidden', isProjectCtx || state.activeWsTab !== 'editor');
-        document.getElementById('wsLogsPane').classList.toggle('hidden', !showLogsTab || state.activeWsTab !== 'logs');
+        document.getElementById('wsDetailPane').classList.toggle('hidden', !isProjectCtx);
+        document.getElementById('wsEditorPane').classList.toggle('hidden', isProjectCtx);
 
         renderProjectDetail();
         renderMockEditor();
-        renderRequestLogs();
     }
 
     function renderProjectDetail() {
@@ -1956,9 +1952,9 @@
                 ${responseDetailsHtml}
             `;
 
-            if (proj.id === state.activeProjectId) {
-                await loadProjectLogs(proj.id, state.logFilter, state.editingStubId).catch(() => {});
-                renderRequestLogs();
+            if (state.activeView === 'logs' && (state.globalLogProjectId === '__all__' || proj.id === state.globalLogProjectId)) {
+                await loadProjectLogs(state.globalLogProjectId, state.logFilter, state.globalLogStubId).catch(() => {});
+                renderLogsView();
             }
         } catch (err) {
             resultBox.classList.remove('hidden');
@@ -2080,40 +2076,83 @@
         return { display: isSameDay ? timePart : full, full };
     }
 
-    function renderRequestLogs() {
-        const proj = getProjectById(state.activeProjectId);
-        if (!proj) return;
-        const currentStub = (state.contextLevel === 'mock' && state.editingStubId)
-            ? db.stubs.find(s => s.id === state.editingStubId)
-            : null;
-
+    function renderLogsView() {
+        const accessible = getAccessibleProjects();
+        const projectSelect = document.getElementById('globalLogProjectSelect');
+        const stubSelect = document.getElementById('globalLogStubSelect');
         const filterSelect = document.getElementById('logFilterSelect');
-        if (currentStub) {
-            filterSelect.innerHTML = `
-                <option value="mock">This Mock: ${escapeHtml(currentStub.name)}</option>
-                <option value="all">All Requests</option>
-                <option value="matched">Matched Only</option>
-                <option value="unmatched">Unmatched Only</option>
-            `;
-            if (!['mock', 'all', 'matched', 'unmatched'].includes(state.logFilter)) {
-                state.logFilter = 'mock';
-            }
-        } else {
-            filterSelect.innerHTML = `
-                <option value="all">All Requests</option>
-                <option value="matched">Matched Only</option>
-                <option value="unmatched">Unmatched Only</option>
-            `;
-            if (state.logFilter === 'mock') {
-                state.logFilter = 'all';
-            }
+        const refreshBtn = document.getElementById('refreshLogsBtn');
+        const clearBtn = document.getElementById('clearLogsBtn');
+        const autoRefreshCb = document.getElementById('autoRefreshLogsCheckbox');
+
+        if (accessible.length === 0) {
+            state.globalLogProjectId = null;
+            state.globalLogStubId = '';
+            projectSelect.innerHTML = `<option value="">No projects</option>`;
+            stubSelect.innerHTML = `<option value="">All Mocks</option>`;
+            projectSelect.disabled = true;
+            stubSelect.disabled = true;
+            filterSelect.disabled = true;
+            refreshBtn.disabled = true;
+            clearBtn.disabled = true;
+            autoRefreshCb.disabled = true;
+            document.getElementById('logListContainer').innerHTML = `<div class="empty-box">No projects available.</div>`;
+            return;
+        }
+
+        if (state.globalLogProjectId !== '__all__' && (!state.globalLogProjectId || !accessible.some(p => p.id === state.globalLogProjectId))) {
+            state.globalLogProjectId = (state.activeProjectId && accessible.some(p => p.id === state.activeProjectId))
+                ? state.activeProjectId
+                : '__all__';
+        }
+
+        const isAllProjects = state.globalLogProjectId === '__all__';
+
+        projectSelect.disabled = false;
+        stubSelect.disabled = isAllProjects;
+        filterSelect.disabled = false;
+        clearBtn.disabled = false;
+        autoRefreshCb.disabled = false;
+        refreshBtn.disabled = autoRefreshCb.checked;
+
+        projectSelect.innerHTML = `<option value="__all__">All Projects</option>` + accessible
+            .map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (:${escapeHtml(String(p.port))})</option>`)
+            .join('');
+        projectSelect.value = state.globalLogProjectId;
+
+        const projectStubs = isAllProjects
+            ? []
+            : db.stubs
+                .filter(s => s.projectId === state.globalLogProjectId)
+                .slice()
+                .sort((a, b) => a.name.localeCompare(b.name));
+
+        stubSelect.innerHTML = `<option value="">All Mocks</option>` + projectStubs
+            .map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)} (${escapeHtml(s.method)} ${escapeHtml(s.url)})</option>`)
+            .join('');
+
+        if (isAllProjects || (state.globalLogStubId && !projectStubs.some(s => s.id === state.globalLogStubId))) {
+            state.globalLogStubId = '';
+        }
+        stubSelect.value = state.globalLogStubId;
+
+        if (!['all', 'matched', 'unmatched'].includes(state.logFilter)) {
+            state.logFilter = 'all';
         }
         filterSelect.value = state.logFilter;
 
-        const allProjectLogs = db.logs[proj.id] || [];
+        renderRequestLogs();
+    }
+
+    function renderRequestLogs() {
+        const isAllProjects = state.globalLogProjectId === '__all__';
+        const proj = isAllProjects ? null : getProjectById(state.globalLogProjectId);
+        if (!isAllProjects && !proj) return;
+
+        const allProjectLogs = db.logs[isAllProjects ? '__all__' : proj.id] || [];
         const logs = allProjectLogs.filter(item => {
-            if (state.logFilter === 'mock' && currentStub) {
-                return item.matched && item.matchedStubId === currentStub.id;
+            if (!isAllProjects && state.globalLogStubId && (!item.matched || item.matchedStubId !== state.globalLogStubId)) {
+                return false;
             }
             if (state.logFilter === 'matched') return item.matched;
             if (state.logFilter === 'unmatched') return !item.matched;
@@ -2132,10 +2171,14 @@
         container.innerHTML = logs.map(log => {
             const ts = formatLogTimestamp(log.time);
             const isOpen = openLogIds.has(log.id) ? ' open' : '';
+            const projectBadge = isAllProjects && log.projectName
+                ? `<span class="sem-badge" style="background: rgba(92,58,33,0.1); color: var(--brand-primary);">${escapeHtml(log.projectName)} :${escapeHtml(String(log.projectPort))}</span>`
+                : '';
             return `
             <article class="card p-3">
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <div class="d-flex align-items-center flex-wrap gap-2">
+                        ${projectBadge}
                         <span class="method-badge method-${escapeHtml(log.method)}">${escapeHtml(log.method)}</span>
                         <code>${escapeHtml(log.url)}</code>
                         ${log.matched
@@ -2280,11 +2323,54 @@
         });
 
         document.getElementById('brandHomeLink').addEventListener('click', (e) => {
-            if (state.activeView === 'users') {
+            if (state.activeView !== 'projects') {
                 e.preventDefault();
                 state.activeView = 'projects';
                 renderAll();
             }
+        });
+
+        async function openGlobalLogsView(projectId = null, stubId = null) {
+            state.activeView = 'logs';
+            const accessible = getAccessibleProjects();
+            if (projectId !== null) {
+                state.globalLogProjectId = (projectId === '__all__' || accessible.some(p => p.id === projectId))
+                    ? projectId
+                    : (accessible.length > 0 ? '__all__' : null);
+                state.globalLogStubId = stubId || '';
+            } else if (state.globalLogProjectId !== '__all__' && (!state.globalLogProjectId || !accessible.some(p => p.id === state.globalLogProjectId))) {
+                state.globalLogProjectId = (state.activeProjectId && accessible.some(p => p.id === state.activeProjectId))
+                    ? state.activeProjectId
+                    : (accessible.length > 0 ? '__all__' : null);
+                state.globalLogStubId = '';
+            }
+            renderAll();
+            if (state.globalLogProjectId) {
+                const logsOverlay = document.getElementById('logsLoadingOverlay');
+                logsOverlay.classList.remove('hidden');
+                try {
+                    if (state.globalLogProjectId !== '__all__') {
+                        await ensureProjectStubsLoaded(state.globalLogProjectId);
+                    }
+                    await loadProjectLogs(state.globalLogProjectId, state.logFilter, state.globalLogStubId);
+                    renderLogsView();
+                } catch (err) {
+                    showToast(err.message, true);
+                } finally {
+                    logsOverlay.classList.add('hidden');
+                }
+            }
+        }
+
+        document.getElementById('wsOpenLogsBtn').addEventListener('click', async () => {
+            const targetProjectId = state.activeProjectId || '__all__';
+            const targetStubId = (state.contextLevel === 'mock' && state.editingStubId) ? state.editingStubId : '';
+            await openGlobalLogsView(targetProjectId, targetStubId);
+        });
+
+        document.getElementById('backFromLogsBtn').addEventListener('click', () => {
+            state.activeView = 'projects';
+            renderAll();
         });
 
         document.getElementById('navUsersBtn').addEventListener('click', async () => {
@@ -2416,18 +2502,6 @@
 
         document.getElementById('breadcrumbProjectBtn').addEventListener('click', openProjectContext);
         document.getElementById('wsHeaderNewMockBtn').addEventListener('click', openNewMockContext);
-
-        // Workspace Tabs
-        document.querySelectorAll('[data-ws-tab]').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                state.activeWsTab = btn.dataset.wsTab;
-                renderWorkspace();
-                if (state.activeWsTab === 'logs' && state.activeProjectId) {
-                    await loadProjectLogs(state.activeProjectId, state.logFilter, state.editingStubId).catch(() => {});
-                    renderRequestLogs();
-                }
-            });
-        });
 
         // Detail Project Form & Port Check
         const detailPortInput = document.getElementById('detailProjectPortInput');
@@ -2719,7 +2793,6 @@
                     state.editingStubId = stub.id;
                     state.contextLevel = 'mock';
                     state.activeWsTab = 'editor';
-                    state.logFilter = 'mock';
                     renderAll();
                 } else {
                     showToast('Matched mock not found in current project list', true);
@@ -3074,28 +3147,43 @@
         });
 
         // Logs Events
+        const AUTO_REFRESH_SECONDS = 5;
         let autoRefreshTimer = null;
+        let autoRefreshCountdown = AUTO_REFRESH_SECONDS;
         let isRefreshingLogs = false;
         const autoRefreshCb = document.getElementById('autoRefreshLogsCheckbox');
+        const autoRefreshLabel = document.getElementById('autoRefreshLogsLabel');
         const autoRefreshSpinner = document.getElementById('autoRefreshSpinner');
         const refreshLogsBtn = document.getElementById('refreshLogsBtn');
         const logsOverlay = document.getElementById('logsLoadingOverlay');
 
+        function updateAutoRefreshLabel(seconds = AUTO_REFRESH_SECONDS) {
+            if (autoRefreshLabel) {
+                autoRefreshLabel.textContent = `Auto-refresh (${seconds}s)`;
+            }
+        }
+
         async function triggerLogsRefresh(isManual = false) {
-            if (isRefreshingLogs || state.activeWsTab !== 'logs') return;
-            const proj = getProjectById(state.activeProjectId);
-            if (!proj) return;
+            if (isRefreshingLogs || state.activeView !== 'logs') return;
+            const logTargetId = state.globalLogProjectId;
+            if (!logTargetId || (logTargetId !== '__all__' && !getProjectById(logTargetId))) return;
             isRefreshingLogs = true;
             if (isManual) {
                 logsOverlay.classList.remove('hidden');
             } else {
+                updateAutoRefreshLabel(0);
                 autoRefreshSpinner.classList.remove('hidden');
             }
             refreshLogsBtn.disabled = true;
 
             try {
-                await loadProjectLogs(proj.id, state.logFilter, state.editingStubId);
-                renderRequestLogs();
+                const loadPromise = loadProjectLogs(logTargetId, state.logFilter, state.globalLogStubId);
+                if (isManual) {
+                    await loadPromise;
+                } else {
+                    await Promise.all([loadPromise, new Promise(resolve => setTimeout(resolve, 600))]);
+                }
+                renderLogsView();
                 if (isManual) {
                     showToast('Request logs refreshed');
                 }
@@ -3106,20 +3194,28 @@
                 autoRefreshSpinner.classList.add('hidden');
                 refreshLogsBtn.disabled = autoRefreshCb.checked;
                 isRefreshingLogs = false;
+                autoRefreshCountdown = AUTO_REFRESH_SECONDS;
+                updateAutoRefreshLabel(AUTO_REFRESH_SECONDS);
             }
         }
 
         autoRefreshCb.addEventListener('change', () => {
             clearInterval(autoRefreshTimer);
             autoRefreshTimer = null;
+            autoRefreshCountdown = AUTO_REFRESH_SECONDS;
+            updateAutoRefreshLabel(AUTO_REFRESH_SECONDS);
             refreshLogsBtn.disabled = autoRefreshCb.checked || isRefreshingLogs;
             if (autoRefreshCb.checked) {
                 triggerLogsRefresh(false);
                 autoRefreshTimer = setInterval(() => {
-                    if (state.activeWsTab === 'logs') {
+                    if (state.activeView !== 'logs' || isRefreshingLogs) return;
+                    autoRefreshCountdown -= 1;
+                    if (autoRefreshCountdown <= 0) {
                         triggerLogsRefresh(false);
+                    } else {
+                        updateAutoRefreshLabel(autoRefreshCountdown);
                     }
-                }, 5000);
+                }, 1000);
             }
         });
 
@@ -3127,10 +3223,36 @@
             triggerLogsRefresh(true);
         });
 
+        document.getElementById('globalLogProjectSelect').addEventListener('change', async (e) => {
+            state.globalLogProjectId = e.target.value || null;
+            state.globalLogStubId = '';
+            renderLogsView();
+            if (state.globalLogProjectId) {
+                logsOverlay.classList.remove('hidden');
+                try {
+                    if (state.globalLogProjectId !== '__all__') {
+                        await ensureProjectStubsLoaded(state.globalLogProjectId);
+                    }
+                    await loadProjectLogs(state.globalLogProjectId, state.logFilter, state.globalLogStubId);
+                    renderLogsView();
+                } catch (err) {
+                    showToast(err.message, true);
+                } finally {
+                    logsOverlay.classList.add('hidden');
+                }
+            }
+        });
+
+        document.getElementById('globalLogStubSelect').addEventListener('change', async (e) => {
+            state.globalLogStubId = e.target.value || '';
+            await loadProjectLogs(state.globalLogProjectId, state.logFilter, state.globalLogStubId).catch(() => {});
+            renderLogsView();
+        });
+
         document.getElementById('logFilterSelect').addEventListener('change', async (e) => {
             state.logFilter = e.target.value;
-            await loadProjectLogs(state.activeProjectId, state.logFilter, state.editingStubId).catch(() => {});
-            renderRequestLogs();
+            await loadProjectLogs(state.globalLogProjectId, state.logFilter, state.globalLogStubId).catch(() => {});
+            renderLogsView();
         });
 
         document.getElementById('logListContainer').addEventListener('click', (e) => {
@@ -3157,14 +3279,16 @@
             const details = e.target;
             if (!(details instanceof HTMLDetailsElement) || !details.open) return;
             const logId = details.dataset.logId;
-            const proj = getProjectById(state.activeProjectId);
-            if (!proj || !logId) return;
-            const logs = db.logs[proj.id] || [];
+            const logsKey = state.globalLogProjectId;
+            if (!logsKey || !logId) return;
+            const logs = db.logs[logsKey] || [];
             const idx = logs.findIndex(item => item.id === logId);
             if (idx >= 0 && (logs[idx].reqBodyTruncated || logs[idx].respBodyTruncated)) {
+                const targetProjectId = logs[idx].projectId || (logsKey !== '__all__' ? logsKey : null);
+                if (!targetProjectId) return;
                 try {
-                    const full = await apiFetch(`/projects/${proj.id}/logs/${logId}`);
-                    logs[idx] = full;
+                    const full = await apiFetch(`/projects/${targetProjectId}/logs/${logId}`);
+                    logs[idx] = { ...logs[idx], ...full };
                     renderRequestLogs();
                 } catch (_) {
                     // ignore
@@ -3173,7 +3297,25 @@
         }, true);
 
         document.getElementById('clearLogsBtn').addEventListener('click', () => {
-            const proj = getProjectById(state.activeProjectId);
+            if (state.globalLogProjectId === '__all__') {
+                openConfirmModal({
+                    title: 'Clear All Request Logs',
+                    message: 'Clear all request logs across all accessible projects?',
+                    confirmLabel: 'Clear All Logs',
+                    onConfirm: async () => {
+                        try {
+                            await apiFetch('/logs', { method: 'DELETE' });
+                            db.logs = {};
+                            renderLogsView();
+                            showToast('Request logs for all projects cleared');
+                        } catch (err) {
+                            showToast(err.message, true);
+                        }
+                    }
+                });
+                return;
+            }
+            const proj = getProjectById(state.globalLogProjectId);
             if (!proj) return;
             openConfirmModal({
                 title: 'Clear Request Logs',
@@ -3183,7 +3325,8 @@
                     try {
                         await apiFetch(`/projects/${proj.id}/logs`, { method: 'DELETE' });
                         db.logs[proj.id] = [];
-                        renderWorkspace();
+                        delete db.logs['__all__'];
+                        renderLogsView();
                         showToast(`Request logs for "${proj.name}" cleared`);
                     } catch (err) {
                         showToast(err.message, true);
@@ -3371,6 +3514,7 @@
         renderTopbar();
         renderSidebarTree();
         renderWorkspace();
+        if (state.activeView === 'logs') renderLogsView();
         if (isAdmin()) renderUsersView();
     }
 
