@@ -1,6 +1,6 @@
 # Mockalatte — System & Database Architecture
 
-Dokumen ini merangkum rancangan arsitektur **Mockalatte** (UI & backend manajemen WireMock multi-port) berdasarkan kebutuhan yang sudah didefinisikan pada UI prototype di [`ui-prototype/`](./ui-prototype/index.html).
+Dokumen ini merangkum rancangan arsitektur **Mockalatte** (UI & backend manajemen WireMock multi-port) berdasarkan kebutuhan yang sudah didefinisikan pada UI di [`ui/`](./ui/index.html).
 
 ---
 
