@@ -2282,11 +2282,6 @@
             return true;
         });
 
-        const chipCount = currentStub
-            ? allProjectLogs.filter(item => item.matched && item.matchedStubId === currentStub.id).length
-            : allProjectLogs.length;
-        document.getElementById('logsCountChip').textContent = String(chipCount);
-
         const container = document.getElementById('logListContainer');
         const openLogIds = new Set(
             [...container.querySelectorAll('details[open][data-log-id]')].map(d => d.dataset.logId)

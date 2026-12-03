@@ -150,6 +150,8 @@
         treeSearch: '',
         treeFilter: 'all',
         userSearch: '',
+        loadedStubProjects: new Set(),
+        usersLoaded: false,
         syncLock: false
     };
 
@@ -182,6 +184,13 @@
             ...db.stubs.filter(s => s.projectId !== projectId),
             ...(stubs || [])
         ];
+        state.loadedStubProjects.add(projectId);
+    }
+
+    async function ensureProjectStubsLoaded(projectId, force = false) {
+        if (!projectId) return;
+        if (!force && state.loadedStubProjects.has(projectId)) return;
+        await loadProjectStubs(projectId);
     }
 
     async function loadProjectLogs(projectId, filter = null, stubId = null) {
@@ -203,21 +212,21 @@
             expanded: prevExpanded.has(p.id) ? prevExpanded.get(p.id) : idx === 0
         }));
 
-        const allStubs = [];
-        await Promise.all(db.projects.map(async p => {
-            try {
-                const list = await apiFetch(`/projects/${p.id}/stubs`);
-                if (Array.isArray(list)) allStubs.push(...list);
-            } catch (_) {
-                // ignore per-project load error
-            }
-        }));
-        db.stubs = allStubs;
+        const validIds = new Set(db.projects.map(p => p.id));
+        db.stubs = db.stubs.filter(s => validIds.has(s.projectId));
+        for (const id of [...state.loadedStubProjects]) {
+            if (!validIds.has(id)) state.loadedStubProjects.delete(id);
+        }
+
+        if (state.activeProjectId && validIds.has(state.activeProjectId)) {
+            await ensureProjectStubsLoaded(state.activeProjectId, true).catch(() => {});
+        }
     }
 
     async function loadUsers() {
         if (!isAdmin()) {
             db.users = [];
+            state.usersLoaded = false;
             return;
         }
         const users = await apiFetch('/users');
@@ -225,6 +234,7 @@
             ...u,
             projectIds: Array.isArray(u.projectIds) ? u.projectIds : []
         }));
+        state.usersLoaded = true;
     }
 
     async function loadInitialData() {
@@ -233,16 +243,13 @@
         state.currentUsername = me.username;
 
         await loadProjectsAndStubs();
-        if (isAdmin()) {
-            await loadUsers();
-        }
 
         if (db.projects.length > 0) {
             state.activeProjectId = db.projects[0].id;
             state.contextLevel = 'project';
             state.activeWsTab = 'detail';
             state.logFilter = 'all';
-            await loadProjectLogs(state.activeProjectId, 'all', null).catch(() => {});
+            await ensureProjectStubsLoaded(state.activeProjectId).catch(() => {});
         }
     }
 
@@ -505,8 +512,9 @@
         const proj = getProjectById(state.activeProjectId);
         if (!proj) return;
 
-        const stubCount = db.stubs.filter(s => s.projectId === proj.id).length;
-        const activeStubCount = db.stubs.filter(s => s.projectId === proj.id && s.enabled).length;
+        const stubsLoaded = state.loadedStubProjects.has(proj.id);
+        const stubCount = stubsLoaded ? db.stubs.filter(s => s.projectId === proj.id).length : (proj.totalMockCount ?? 0);
+        const activeStubCount = stubsLoaded ? db.stubs.filter(s => s.projectId === proj.id && s.enabled).length : (proj.activeMockCount ?? 0);
 
         document.getElementById('detailProjectMockCount').textContent = `${activeStubCount}/${stubCount} Active Mocks`;
 
@@ -531,13 +539,18 @@
         document.getElementById('detailPortCheckResult').className = 'alert hidden';
 
         if (admin) {
-            const assignedUsers = db.users.filter(u => u.role === 'ADMIN' || u.projectIds.includes(proj.id));
-            document.getElementById('detailAssignedUsersRow').innerHTML = assignedUsers.map(u => `
-                <span class="user-chip">
-                    ${escapeHtml(u.username)}
-                    <span class="role-tag ${u.role === 'ADMIN' ? 'admin' : 'user'}">${u.role}</span>
-                </span>
-            `).join('');
+            if (!state.usersLoaded) {
+                document.getElementById('detailAssignedUsersRow').innerHTML =
+                    `<span class="small text-secondary">Open <strong>Users &amp; Project Access</strong> to view or edit assigned team members.</span>`;
+            } else {
+                const assignedUsers = db.users.filter(u => u.role === 'ADMIN' || u.projectIds.includes(proj.id));
+                document.getElementById('detailAssignedUsersRow').innerHTML = assignedUsers.map(u => `
+                    <span class="user-chip">
+                        ${escapeHtml(u.username)}
+                        <span class="role-tag ${u.role === 'ADMIN' ? 'admin' : 'user'}">${u.role}</span>
+                    </span>
+                `).join('');
+            }
         } else {
             const me = getCurrentUser();
             document.getElementById('detailAssignedUsersRow').innerHTML = `
@@ -2107,11 +2120,6 @@
             return true;
         });
 
-        const chipCount = currentStub
-            ? allProjectLogs.filter(item => item.matched && item.matchedStubId === currentStub.id).length
-            : allProjectLogs.length;
-        document.getElementById('logsCountChip').textContent = String(chipCount);
-
         const container = document.getElementById('logListContainer');
         const openLogIds = new Set(
             [...container.querySelectorAll('details[open][data-log-id]')].map(d => d.dataset.logId)
@@ -2279,8 +2287,11 @@
             }
         });
 
-        document.getElementById('navUsersBtn').addEventListener('click', () => {
+        document.getElementById('navUsersBtn').addEventListener('click', async () => {
             state.activeView = state.activeView === 'users' ? 'projects' : 'users';
+            if (state.activeView === 'users' && isAdmin() && !state.usersLoaded) {
+                await loadUsers().catch(err => showToast(err.message, true));
+            }
             renderAll();
         });
 
@@ -2326,6 +2337,10 @@
                 if (proj) {
                     proj.expanded = !proj.expanded;
                     renderSidebarTree();
+                    if (proj.expanded) {
+                        await ensureProjectStubsLoaded(pid).catch(() => {});
+                        renderSidebarTree();
+                    }
                 }
                 return;
             }
@@ -2336,6 +2351,7 @@
                 const pid = addMockBtn.dataset.addMockProject;
                 const proj = getProjectById(pid);
                 if (proj) proj.expanded = true;
+                await ensureProjectStubsLoaded(pid).catch(() => {});
                 state.activeProjectId = pid;
                 state.editingStubId = null;
                 state.contextLevel = 'mock';
@@ -2357,8 +2373,6 @@
                 state.playgroundDirty = false;
                 renderSidebarTree();
                 renderWorkspace();
-                await loadProjectLogs(state.activeProjectId, state.logFilter, state.editingStubId).catch(() => {});
-                renderRequestLogs();
                 return;
             }
 
@@ -2373,10 +2387,9 @@
                 state.activeWsTab = 'detail';
                 state.logFilter = 'all';
                 state.playgroundDirty = false;
+                await ensureProjectStubsLoaded(pid).catch(() => {});
                 renderSidebarTree();
                 renderWorkspace();
-                await loadProjectLogs(state.activeProjectId, 'all', null).catch(() => {});
-                renderRequestLogs();
             }
         });
 
@@ -2406,9 +2419,13 @@
 
         // Workspace Tabs
         document.querySelectorAll('[data-ws-tab]').forEach(btn => {
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', async () => {
                 state.activeWsTab = btn.dataset.wsTab;
                 renderWorkspace();
+                if (state.activeWsTab === 'logs' && state.activeProjectId) {
+                    await loadProjectLogs(state.activeProjectId, state.logFilter, state.editingStubId).catch(() => {});
+                    renderRequestLogs();
+                }
             });
         });
 
@@ -2566,11 +2583,14 @@
 
         const playgroundDrawerEl = document.getElementById('playgroundDrawer');
         if (playgroundDrawerEl) {
-            playgroundDrawerEl.addEventListener('show.bs.offcanvas', () => {
+            playgroundDrawerEl.addEventListener('show.bs.offcanvas', async () => {
                 if (!state.playgroundDirty) {
                     state.playgroundProjectId = state.activeProjectId || (db.projects[0]?.id ?? null);
                 }
                 populatePlaygroundProjectSelect();
+                if (state.playgroundProjectId) {
+                    await ensureProjectStubsLoaded(state.playgroundProjectId).catch(() => {});
+                }
                 populatePlaygroundPresetSelect();
                 if (!state.playgroundDirty) {
                     syncPlaygroundDefaults(false);
@@ -2578,8 +2598,11 @@
             });
         }
 
-        document.getElementById('playgroundProjectSelect').addEventListener('change', (e) => {
+        document.getElementById('playgroundProjectSelect').addEventListener('change', async (e) => {
             state.playgroundProjectId = e.target.value || null;
+            if (state.playgroundProjectId) {
+                await ensureProjectStubsLoaded(state.playgroundProjectId).catch(() => {});
+            }
             populatePlaygroundPresetSelect();
             syncPlaygroundDefaults(true);
         });
