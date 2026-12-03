@@ -266,16 +266,17 @@ code {
     top: 50%;
     transform: translateY(-50%);
     z-index: 1035;
-    width: 44px;
-    height: 124px;
+    width: 46px;
+    height: 140px;
+    padding-top: 8px;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: flex-end;
     pointer-events: auto;
 }
 .playground-edge-handle {
     height: 34px;
-    transform-origin: calc(100% - 17px) 50%;
+    transform-origin: calc(100% - 17px) 17px;
     transform: rotate(-90deg);
     display: inline-flex;
     align-items: center;
