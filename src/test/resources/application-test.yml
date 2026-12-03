@@ -1,0 +1,21 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:mockalatte-test;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: create-drop
+
+mockalatte:
+  wiremock:
+    min-port: 1024
+    max-port: 65535
+    reserved-ports:
+      - 8080
+  logs:
+    dir: ./target/test-logs
+    max-cache-per-project: 100
+    max-body-preview-bytes: 16384
