@@ -34,6 +34,7 @@ public class SecurityConfig {
                                 "/api/auth/login",
                                 "/h2-console/**"
                         ).permitAll()
+                        .requestMatchers("/api/users/profile").authenticated()
                         .requestMatchers("/api/users/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll()
