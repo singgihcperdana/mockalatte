@@ -367,11 +367,11 @@
         currentUsername: localStorage.getItem('mockalatte_proto_user') || 'admin',
         activeView: 'projects', // 'projects' | 'users'
         contextLevel: 'mock',   // 'project' | 'mock'
-        activeWsTab: 'editor',  // 'detail' | 'editor' | 'logs'
+        activeWsTab: 'editor',  // 'detail' | 'editor' | 'playground' | 'logs'
         activeProjectId: 1,
         editingStubId: 'a1b2c3d4-1111-4000-8000-000000000001',
         logFilter: 'mock',      // 'all' | 'matched' | 'unmatched' | 'mock'
-        activeEditorTab: 'body', // 'params' | 'body' | 'headers' | 'playground'
+        activeEditorTab: 'body', // 'params' | 'reqHeaders' | 'reqBody' | 'body' | 'headers'
         lastFocusedHeaderValueInput: null,
         urlInputTouched: false,
         playgroundDirty: false,
@@ -633,10 +633,15 @@
         });
         document.getElementById('wsDetailPane').classList.toggle('hidden', !isProjectCtx || state.activeWsTab !== 'detail');
         document.getElementById('wsEditorPane').classList.toggle('hidden', isProjectCtx || state.activeWsTab !== 'editor');
+        document.getElementById('wsPlaygroundPane').classList.toggle('hidden', state.activeWsTab !== 'playground');
         document.getElementById('wsLogsPane').classList.toggle('hidden', !showLogsTab || state.activeWsTab !== 'logs');
 
         renderProjectDetail();
         renderMockEditor();
+        populatePlaygroundPresetSelect();
+        if (state.activeWsTab === 'playground' && !state.playgroundDirty) {
+            syncPlaygroundDefaults(false);
+        }
         renderRequestLogs();
     }
 
@@ -753,7 +758,6 @@
             if (regexTestInput) regexTestInput.value = '';
             updateRegexHelperUI();
             updateMockProjectInactiveBanner();
-            syncPlaygroundDefaults(true);
             document.getElementById('mockFormError').classList.add('hidden');
         } finally {
             state.syncLock = false;
@@ -782,7 +786,6 @@
         document.getElementById('editorReqBodyPane').classList.toggle('hidden', state.activeEditorTab !== 'reqBody');
         document.getElementById('editorBodyPane').classList.toggle('hidden', state.activeEditorTab !== 'body');
         document.getElementById('editorHeadersPane').classList.toggle('hidden', state.activeEditorTab !== 'headers');
-        document.getElementById('editorPlaygroundPane').classList.toggle('hidden', state.activeEditorTab !== 'playground');
     }
 
     function renderQueryParamsRows(queryParamsObj) {
@@ -1004,12 +1007,18 @@
 
     function updateReqBodyPatternUI(op) {
         const isNone = !op || op === 'none';
+        const isJsonMode = op === 'equalToJson';
+        const wrap = document.getElementById('reqBodyPatternWrap');
         const textarea = document.getElementById('reqBodyPatternTextarea');
         const hint = document.getElementById('reqBodyPatternEmptyHint');
+        const toolbar = document.getElementById('reqBodyJsonToolbar');
         if (hint) hint.classList.toggle('hidden', !isNone);
+        if (wrap) wrap.classList.toggle('hidden', isNone);
+        if (toolbar) toolbar.classList.toggle('hidden', !isJsonMode);
         if (textarea) {
-            textarea.classList.toggle('hidden', isNone);
             textarea.placeholder = getBodyPatternPlaceholder(op);
+            syncJsonHighlight('reqBodyPatternTextarea', 'reqBodyPatternHighlight', isJsonMode);
+            if (isJsonMode) updateJsonStatusBadge('reqBodyJsonBadge', textarea.value);
         }
     }
 
@@ -1140,6 +1149,7 @@
             }
             document.getElementById('mockResponseBodyTextarea').value = bodyText;
             updateBodyModeBadge(bodyText);
+            syncJsonHighlight('mockResponseBodyTextarea', 'mockResponseBodyHighlight', true);
         } catch (_) {
             // ignore if invalid JSON
         }
@@ -1231,6 +1241,11 @@
             // Sync Response Body (jsonBody for static JSON, body + response-template for dynamic/text)
             const rawBody = document.getElementById('mockResponseBodyTextarea').value;
             updateBodyModeBadge(rawBody);
+            syncJsonHighlight('mockResponseBodyTextarea', 'mockResponseBodyHighlight', true);
+            const reqOp = document.getElementById('reqBodyMatchTypeSelect').value;
+            const reqBodyRaw = document.getElementById('reqBodyPatternTextarea').value;
+            syncJsonHighlight('reqBodyPatternTextarea', 'reqBodyPatternHighlight', reqOp === 'equalToJson');
+            if (reqOp === 'equalToJson') updateJsonStatusBadge('reqBodyJsonBadge', reqBodyRaw);
             const trimmedBody = rawBody.trim();
             delete obj.response.jsonBody;
             delete obj.response.body;
@@ -1263,7 +1278,7 @@
             }
 
             renderMappingJsonPreview(JSON.stringify(obj, null, 2));
-            if (state.activeEditorTab === 'playground' && !state.playgroundDirty) {
+            if (state.activeWsTab === 'playground' && !state.playgroundDirty) {
                 syncPlaygroundDefaults(false);
             }
         } finally {
@@ -1271,10 +1286,32 @@
         }
     }
 
-    function buildPlaygroundSampleUrl() {
-        const matchType = document.getElementById('mockMatchTypeSelect').value;
-        let path = (document.getElementById('mockUrlInput').value || '/').trim() || '/';
-        if (matchType === 'urlPathPattern') {
+    function populatePlaygroundPresetSelect() {
+        const select = document.getElementById('playgroundPresetSelect');
+        if (!select) return;
+        const prevVal = select.value;
+        const projStubs = db.stubs.filter(s => s.projectId === state.activeProjectId);
+        const options = [`<option value="">-- Custom / Manual --</option>`];
+        projStubs.forEach(s => {
+            const statusSuffix = s.enabled ? '' : ' [Inactive]';
+            options.push(`<option value="${escapeHtml(s.id)}">${escapeHtml(`${s.method} ${s.urlPattern} — ${s.name}${statusSuffix}`)}</option>`);
+        });
+        select.innerHTML = options.join('');
+        if (prevVal && projStubs.some(s => s.id === prevVal)) {
+            select.value = prevVal;
+        } else if (state.editingStubId && projStubs.some(s => s.id === state.editingStubId)) {
+            select.value = state.editingStubId;
+        } else {
+            const firstActive = projStubs.find(s => s.enabled) || projStubs[0];
+            select.value = firstActive ? firstActive.id : '';
+        }
+    }
+
+    function buildPlaygroundSampleUrl(mapping) {
+        const reqSpec = (mapping && mapping.request) || {};
+        const isRegex = typeof reqSpec.urlPathPattern === 'string';
+        let path = String((isRegex ? reqSpec.urlPathPattern : reqSpec.urlPath) || '/').trim() || '/';
+        if (isRegex) {
             path = path
                 .replace(/^\^/, '')
                 .replace(/\$$/, '')
@@ -1286,7 +1323,7 @@
         }
         if (!path.startsWith('/')) path = '/' + path;
 
-        const qParams = collectQueryParams();
+        const qParams = reqSpec.queryParameters && typeof reqSpec.queryParameters === 'object' ? reqSpec.queryParameters : {};
         const pairs = [];
         Object.entries(qParams).forEach(([k, spec]) => {
             if (!spec || spec.absent) return;
@@ -1324,9 +1361,11 @@
         const list = document.getElementById('playgroundHeadersList');
         if (!list) return;
         if (!pairs || pairs.length === 0) {
-            list.innerHTML = `<div class="small text-muted">No request headers. Click <strong>+ Add Header</strong> to send headers such as <code>Authorization</code>.</div>`;
+            list.innerHTML = '';
+            list.classList.remove('mt-2');
             return;
         }
+        list.classList.add('mt-2');
         list.innerHTML = pairs.map(([k, v]) => createPlaygroundHeaderRowHtml(k, v)).join('');
     }
 
@@ -1341,9 +1380,69 @@
         return list;
     }
 
-    function buildPlaygroundSampleHeaders() {
+    function updatePlaygroundAuthVisibility() {
+        const typeEl = document.getElementById('playgroundAuthTypeSelect');
+        if (!typeEl) return;
+        const authType = typeEl.value;
+        document.getElementById('playgroundAuthBearerFields').classList.toggle('hidden', authType !== 'bearer');
+        document.getElementById('playgroundAuthBasicFields').classList.toggle('hidden', authType !== 'basic');
+        document.getElementById('playgroundAuthApiKeyFields').classList.toggle('hidden', authType !== 'apikey');
+    }
+
+    function collectPlaygroundAuthHeaders() {
+        const typeEl = document.getElementById('playgroundAuthTypeSelect');
+        if (!typeEl) return [];
+        const authType = typeEl.value;
+        if (authType === 'bearer') {
+            const rawToken = document.getElementById('playgroundBearerTokenInput').value.trim();
+            if (!rawToken) return [];
+            const headerVal = /^Bearer\s+/i.test(rawToken) ? rawToken : `Bearer ${rawToken}`;
+            return [['Authorization', headerVal]];
+        }
+        if (authType === 'basic') {
+            const user = document.getElementById('playgroundBasicUserInput').value;
+            const pass = document.getElementById('playgroundBasicPassInput').value;
+            if (!user && !pass) return [];
+            try {
+                return [['Authorization', `Basic ${btoa(`${user}:${pass}`)}`]];
+            } catch (_) {
+                return [['Authorization', 'Basic dXNlcjpzZWNyZXQ=']];
+            }
+        }
+        if (authType === 'apikey') {
+            const keyName = document.getElementById('playgroundApiKeyNameInput').value.trim();
+            const keyVal = document.getElementById('playgroundApiKeyValInput').value;
+            if (!keyName || !keyVal) return [];
+            return [[keyName, keyVal]];
+        }
+        return [];
+    }
+
+    function collectEffectivePlaygroundHeaders() {
+        const map = new Map();
+        collectPlaygroundHeaders().forEach(([k, v]) => {
+            map.set(k.toLowerCase(), [k, v]);
+        });
+        collectPlaygroundAuthHeaders().forEach(([k, v]) => {
+            map.set(k.toLowerCase(), [k, v]);
+        });
+        return [...map.values()];
+    }
+
+    function extractPlaygroundAuthAndHeaders(mapping) {
+        const reqSpec = (mapping && mapping.request) || {};
+        const reqHeaders = reqSpec.headers && typeof reqSpec.headers === 'object' ? reqSpec.headers : {};
+        let auth = { type: 'none' };
         const pairs = [];
-        const reqHeaders = collectRequestHeaders();
+
+        if (reqSpec.basicAuthCredentials && typeof reqSpec.basicAuthCredentials === 'object') {
+            auth = {
+                type: 'basic',
+                user: String(reqSpec.basicAuthCredentials.username ?? ''),
+                pass: String(reqSpec.basicAuthCredentials.password ?? '')
+            };
+        }
+
         Object.entries(reqHeaders).forEach(([k, spec]) => {
             if (!spec || spec.absent) return;
             let sampleVal = '';
@@ -1356,57 +1455,173 @@
             } else if (spec.doesNotMatch !== undefined) {
                 sampleVal = 'other';
             }
+
+            if (auth.type === 'none' && k.toLowerCase() === 'authorization' && /^Bearer\s+/i.test(sampleVal)) {
+                auth = { type: 'bearer', token: sampleVal.replace(/^Bearer\s+/i, '') };
+                return;
+            }
+            if (auth.type === 'none' && k.toLowerCase() === 'x-api-key') {
+                auth = { type: 'apikey', name: k, val: sampleVal };
+                return;
+            }
             pairs.push([k, sampleVal]);
         });
 
-        if (isBasicAuthActive()) {
-            const user = document.getElementById('basicAuthUsernameInput').value;
-            const pass = document.getElementById('basicAuthPasswordInput').value;
-            const hasAuth = pairs.some(([k]) => k.toLowerCase() === 'authorization');
-            if (!hasAuth) {
-                try {
-                    pairs.push(['Authorization', `Basic ${btoa(`${user}:${pass}`)}`]);
-                } catch (_) {
-                    pairs.push(['Authorization', 'Basic dXNlcjpzZWNyZXQ=']);
-                }
-            }
-        }
-        return pairs;
+        return { auth, headers: pairs };
     }
 
-    function syncPlaygroundDefaults(resetResult = true) {
+    function applyPlaygroundAuthState(auth) {
+        const typeEl = document.getElementById('playgroundAuthTypeSelect');
+        if (!typeEl) return;
+        const a = auth || { type: 'none' };
+        typeEl.value = a.type || 'none';
+        document.getElementById('playgroundBearerTokenInput').value = a.type === 'bearer' ? (a.token || '') : '';
+        document.getElementById('playgroundBasicUserInput').value = a.type === 'basic' ? (a.user || '') : '';
+        document.getElementById('playgroundBasicPassInput').value = a.type === 'basic' ? (a.pass || '') : '';
+        document.getElementById('playgroundApiKeyNameInput').value = a.type === 'apikey' ? (a.name || 'X-Api-Key') : 'X-Api-Key';
+        document.getElementById('playgroundApiKeyValInput').value = a.type === 'apikey' ? (a.val || '') : '';
+        updatePlaygroundAuthVisibility();
+    }
+
+    function getPlaygroundPresetMapping(presetStubId) {
+        if (!presetStubId) return null;
+        if (state.contextLevel === 'mock' && state.editingStubId === presetStubId) {
+            try {
+                return JSON.parse(state.currentMappingJson || '{}');
+            } catch (_) {
+                // fallback to saved stub
+            }
+        }
+        const stub = db.stubs.find(s => s.id === presetStubId && s.projectId === state.activeProjectId);
+        if (!stub) return null;
+        try {
+            return JSON.parse(stub.mappingJson || '{}');
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function syncPlaygroundDefaults(resetResult = true, explicitPresetId = undefined) {
         const proj = getProjectById(state.activeProjectId);
         const baseEl = document.getElementById('playgroundBaseUrl');
         const methodEl = document.getElementById('playgroundMethodSelect');
         const urlEl = document.getElementById('playgroundUrlInput');
+        const presetSelect = document.getElementById('playgroundPresetSelect');
         if (!baseEl || !methodEl || !urlEl) return;
 
         baseEl.textContent = `http://localhost:${proj ? proj.port : 8080}`;
-        const mockMethod = document.getElementById('mockMethodSelect').value;
-        methodEl.value = mockMethod === 'ANY' ? 'GET' : mockMethod;
-        urlEl.value = buildPlaygroundSampleUrl();
-        renderPlaygroundHeadersRows(buildPlaygroundSampleHeaders());
-        const pgBodyEl = document.getElementById('playgroundBodyInput');
-        if (pgBodyEl) {
-            const patterns = collectBodyPatterns();
-            const eqJson = patterns.find(p => p.equalToJson !== undefined);
-            if (eqJson) {
-                try {
-                    pgBodyEl.value = JSON.stringify(JSON.parse(eqJson.equalToJson), null, 2);
-                } catch (_) {
-                    pgBodyEl.value = String(eqJson.equalToJson);
-                }
-            } else {
-                pgBodyEl.value = '';
-            }
+
+        if (explicitPresetId !== undefined && presetSelect) {
+            presetSelect.value = explicitPresetId;
+        } else if (presetSelect && !presetSelect.value) {
+            populatePlaygroundPresetSelect();
         }
+
+        const presetId = presetSelect ? presetSelect.value : '';
+        const mapping = getPlaygroundPresetMapping(presetId) ||
+            (state.contextLevel === 'mock' && !state.editingStubId ? (() => {
+                try { return JSON.parse(state.currentMappingJson || '{}'); } catch (_) { return null; }
+            })() : null);
+
+        if (mapping && mapping.request) {
+            const mockMethod = (mapping.request.method || 'GET').toUpperCase();
+            methodEl.value = mockMethod === 'ANY' ? 'GET' : mockMethod;
+            urlEl.value = buildPlaygroundSampleUrl(mapping);
+            const extracted = extractPlaygroundAuthAndHeaders(mapping);
+            applyPlaygroundAuthState(extracted.auth);
+            renderPlaygroundHeadersRows(extracted.headers);
+            const pgBodyEl = document.getElementById('playgroundBodyInput');
+            if (pgBodyEl) {
+                const patterns = Array.isArray(mapping.request.bodyPatterns) ? mapping.request.bodyPatterns : [];
+                const eqJson = patterns.find(p => p.equalToJson !== undefined);
+                if (eqJson) {
+                    try {
+                        pgBodyEl.value = JSON.stringify(JSON.parse(eqJson.equalToJson), null, 2);
+                    } catch (_) {
+                        pgBodyEl.value = String(eqJson.equalToJson);
+                    }
+                } else {
+                    pgBodyEl.value = '';
+                }
+            }
+        } else {
+            methodEl.value = 'GET';
+            urlEl.value = '/';
+            applyPlaygroundAuthState({ type: 'none' });
+            renderPlaygroundHeadersRows([]);
+            const pgBodyEl = document.getElementById('playgroundBodyInput');
+            if (pgBodyEl) pgBodyEl.value = '';
+        }
+
         state.playgroundDirty = false;
+        syncJsonHighlight('playgroundBodyInput', 'playgroundBodyHighlight', true);
+        updateJsonStatusBadge('playgroundBodyBadge', document.getElementById('playgroundBodyInput')?.value || '');
         updatePlaygroundCurl();
 
         if (resetResult) {
-            document.getElementById('playgroundResultBox').innerHTML =
-                `<div class="small text-muted">Click <strong>Send Request</strong> to test the generated Mapping JSON (method, path/regex, query params, headers/auth, delay, and dynamic response templates).</div>`;
+            const resultBox = document.getElementById('playgroundResultBox');
+            if (resultBox) {
+                resultBox.innerHTML = '';
+                resultBox.classList.add('hidden');
+            }
         }
+    }
+
+    function syncJsonHighlight(textareaId, backdropId, asJson = true) {
+        const textarea = document.getElementById(textareaId);
+        const backdrop = document.getElementById(backdropId);
+        if (!textarea || !backdrop) return;
+        const val = textarea.value || '';
+        const rendered = asJson ? highlightJson(val) : escapeHtml(val);
+        backdrop.innerHTML = val.endsWith('\n') ? `${rendered}\n` : rendered;
+        backdrop.scrollTop = textarea.scrollTop;
+        backdrop.scrollLeft = textarea.scrollLeft;
+    }
+
+    function updateJsonStatusBadge(badgeId, rawText) {
+        const badge = document.getElementById(badgeId);
+        if (!badge) return;
+        const trimmed = (rawText || '').trim();
+        if (!trimmed) {
+            badge.textContent = 'Empty';
+            badge.className = 'sem-badge badge-muted';
+            return;
+        }
+        try {
+            JSON.parse(trimmed);
+            badge.textContent = 'Valid JSON';
+            badge.className = 'sem-badge badge-ok';
+        } catch (_) {
+            badge.textContent = 'Invalid JSON';
+            badge.className = 'sem-badge badge-error';
+        }
+    }
+
+    function formatJsonTextarea(textareaId, backdropId, badgeId, onFormatted) {
+        const textarea = document.getElementById(textareaId);
+        if (!textarea) return;
+        const raw = textarea.value.trim();
+        if (!raw) return;
+        try {
+            textarea.value = JSON.stringify(JSON.parse(raw), null, 2);
+            syncJsonHighlight(textareaId, backdropId, true);
+            if (badgeId) updateJsonStatusBadge(badgeId, textarea.value);
+            if (typeof onFormatted === 'function') onFormatted();
+        } catch (err) {
+            if (badgeId) updateJsonStatusBadge(badgeId, textarea.value);
+            showToast(`Invalid JSON: ${err.message}`, true);
+        }
+    }
+
+    function bindJsonHighlightEvents(textareaId, backdropId, isJsonModeFn) {
+        const textarea = document.getElementById(textareaId);
+        if (!textarea) return;
+        const sync = () => {
+            const asJson = typeof isJsonModeFn === 'function' ? isJsonModeFn() : true;
+            syncJsonHighlight(textareaId, backdropId, asJson);
+        };
+        textarea.addEventListener('input', sync);
+        textarea.addEventListener('scroll', sync);
     }
 
     function updatePlaygroundCurl() {
@@ -1414,13 +1629,19 @@
         const base = document.getElementById('playgroundBaseUrl').textContent;
         let path = (document.getElementById('playgroundUrlInput').value || '/').trim() || '/';
         if (!path.startsWith('/')) path = '/' + path;
-        const headerFlags = collectPlaygroundHeaders()
-            .map(([k, v]) => ` -H "${k.replace(/"/g, '\\"')}: ${v.replace(/"/g, '\\"')}"`)
-            .join('');
+
+        const parts = [`curl -i -X ${method} "${base}${path}"`];
+        collectEffectivePlaygroundHeaders().forEach(([k, v]) => {
+            parts.push(`  -H "${k.replace(/"/g, '\\"')}: ${v.replace(/"/g, '\\"')}"`);
+        });
         const bodyEl = document.getElementById('playgroundBodyInput');
         const rawBody = bodyEl ? bodyEl.value.trim() : '';
-        const bodyFlag = rawBody ? ` -d '${rawBody.replace(/'/g, "'\\''")}'` : '';
-        document.getElementById('playgroundCurlPreview').textContent = `curl -i -X ${method}${headerFlags}${bodyFlag} "${base}${path}"`;
+        if (rawBody) {
+            parts.push(`  -d '${rawBody.replace(/'/g, "'\\''")}'`);
+        }
+
+        document.getElementById('playgroundCurlPreview').textContent =
+            parts.length > 1 ? parts.join(' \\\n') : parts[0];
     }
 
     function formatDateWithPattern(dateObj, pattern) {
@@ -1664,18 +1885,74 @@
         return { ok: true };
     }
 
+    function evaluateSingleStubMatch(mapping, reqCtx) {
+        const reqSpec = (mapping && mapping.request) || {};
+        const expectedMethod = (reqSpec.method || 'GET').toUpperCase();
+
+        if (expectedMethod !== 'ANY' && expectedMethod !== reqCtx.method) {
+            return { ok: false, reason: `Method mismatch: expects ${expectedMethod}, got ${reqCtx.method}.` };
+        }
+        if (typeof reqSpec.urlPathPattern === 'string') {
+            try {
+                const re = new RegExp(`^(?:${reqSpec.urlPathPattern})$`);
+                if (!re.test(reqCtx.path)) {
+                    return { ok: false, reason: `Path "${reqCtx.path}" did not match regex "${reqSpec.urlPathPattern}".` };
+                }
+            } catch (_) {
+                return { ok: false, reason: `Invalid regex pattern "${reqSpec.urlPathPattern}".` };
+            }
+        } else if (typeof reqSpec.urlPath === 'string' && reqCtx.path !== reqSpec.urlPath) {
+            return { ok: false, reason: `Path mismatch: expects "${reqSpec.urlPath}", got "${reqCtx.path}".` };
+        }
+
+        if (reqSpec.queryParameters && typeof reqSpec.queryParameters === 'object') {
+            for (const [key, rule] of Object.entries(reqSpec.queryParameters)) {
+                const res = evaluateWireMockRule(rule, reqCtx.searchParams.has(key), reqCtx.searchParams.get(key), `Query param "${key}"`);
+                if (!res.ok) return res;
+            }
+        }
+
+        if (reqSpec.headers && typeof reqSpec.headers === 'object') {
+            for (const [key, rule] of Object.entries(reqSpec.headers)) {
+                const lKey = key.toLowerCase();
+                const res = evaluateWireMockRule(rule, reqCtx.headersLower.has(lKey), reqCtx.headersLower.get(lKey), `Header "${key}"`);
+                if (!res.ok) return res;
+            }
+        }
+
+        if (reqSpec.basicAuthCredentials && typeof reqSpec.basicAuthCredentials === 'object') {
+            const authVal = reqCtx.headersLower.get('authorization');
+            const expUser = String(reqSpec.basicAuthCredentials.username ?? '');
+            const expPass = String(reqSpec.basicAuthCredentials.password ?? '');
+            if (!authVal || !/^Basic\s+/i.test(authVal)) {
+                return { ok: false, reason: 'Missing Basic Authorization header (basicAuthCredentials).' };
+            }
+            try {
+                const decoded = atob(authVal.replace(/^Basic\s+/i, '').trim());
+                const colonIdx = decoded.indexOf(':');
+                const gotUser = colonIdx >= 0 ? decoded.slice(0, colonIdx) : decoded;
+                const gotPass = colonIdx >= 0 ? decoded.slice(colonIdx + 1) : '';
+                if (gotUser !== expUser || gotPass !== expPass) {
+                    return { ok: false, reason: 'Basic Auth credentials mismatch.' };
+                }
+            } catch (_) {
+                return { ok: false, reason: 'Invalid Base64 in Basic Authorization header.' };
+            }
+        }
+
+        if (Array.isArray(reqSpec.bodyPatterns) && reqSpec.bodyPatterns.length > 0) {
+            for (const rule of reqSpec.bodyPatterns) {
+                const res = evaluateBodyPattern(rule, reqCtx.body);
+                if (!res.ok) return res;
+            }
+        }
+
+        return { ok: true, reason: 'Matched' };
+    }
+
     function executePlaygroundTest() {
-        syncFormToJson();
         const proj = getProjectById(state.activeProjectId);
         if (!proj) return;
-
-        let mapping;
-        try {
-            mapping = JSON.parse(state.currentMappingJson || '{}');
-        } catch (_) {
-            showToast('Invalid Mapping JSON state', true);
-            return;
-        }
 
         const sendBtn = document.getElementById('playgroundSendBtn');
         const resultBox = document.getElementById('playgroundResultBox');
@@ -1688,12 +1965,8 @@
         const searchParams = new URLSearchParams(qIdx >= 0 ? fullInput.slice(qIdx + 1) : '');
 
         const isProjectRunning = proj.enabled && proj.running;
-        const isEnabled = document.getElementById('mockEnabledCheckbox').checked;
-        const reqSpec = mapping.request || {};
-        const respSpec = mapping.response || {};
-        const expectedMethod = (reqSpec.method || 'GET').toUpperCase();
-
         if (!isProjectRunning) {
+            resultBox.classList.remove('hidden');
             resultBox.innerHTML = `
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -1705,99 +1978,79 @@
             return;
         }
 
-        let matched = true;
-        let reason = 'Matched current Mapping JSON';
-
-        if (!isEnabled) {
-            matched = false;
-            reason = 'Mock is currently Inactive (enable Active checkbox to match).';
-        } else if (expectedMethod !== 'ANY' && expectedMethod !== reqMethod) {
-            matched = false;
-            reason = `Method mismatch: Mapping expects ${expectedMethod}, received ${reqMethod}.`;
-        } else if (typeof reqSpec.urlPathPattern === 'string') {
-            try {
-                const re = new RegExp(`^(?:${reqSpec.urlPathPattern})$`);
-                if (!re.test(reqPath)) {
-                    matched = false;
-                    reason = `Path "${reqPath}" did not match regex "${reqSpec.urlPathPattern}".`;
-                }
-            } catch (_) {
-                matched = false;
-                reason = `Invalid regex pattern "${reqSpec.urlPathPattern}".`;
-            }
-        } else if (typeof reqSpec.urlPath === 'string' && reqPath !== reqSpec.urlPath) {
-            matched = false;
-            reason = `Path mismatch: expected "${reqSpec.urlPath}", received "${reqPath}".`;
-        }
-
-        if (matched && reqSpec.queryParameters && typeof reqSpec.queryParameters === 'object') {
-            for (const [key, rule] of Object.entries(reqSpec.queryParameters)) {
-                const res = evaluateWireMockRule(rule, searchParams.has(key), searchParams.get(key), `Query param "${key}"`);
-                if (!res.ok) {
-                    matched = false;
-                    reason = res.reason;
-                    break;
-                }
-            }
-        }
-
-        const sentHeaderPairs = collectPlaygroundHeaders();
-        const sentHeadersLower = new Map();
+        const sentHeaderPairs = collectEffectivePlaygroundHeaders();
+        const headersLower = new Map();
         const sentHeadersObj = {};
         sentHeaderPairs.forEach(([k, v]) => {
-            sentHeadersLower.set(k.toLowerCase(), v);
+            headersLower.set(k.toLowerCase(), v);
             sentHeadersObj[k] = [v];
         });
 
-        if (matched && reqSpec.headers && typeof reqSpec.headers === 'object') {
-            for (const [key, rule] of Object.entries(reqSpec.headers)) {
-                const lKey = key.toLowerCase();
-                const res = evaluateWireMockRule(rule, sentHeadersLower.has(lKey), sentHeadersLower.get(lKey), `Header "${key}"`);
-                if (!res.ok) {
-                    matched = false;
-                    reason = res.reason;
-                    break;
-                }
-            }
-        }
-
-        if (matched && reqSpec.basicAuthCredentials && typeof reqSpec.basicAuthCredentials === 'object') {
-            const authVal = sentHeadersLower.get('authorization');
-            const expUser = String(reqSpec.basicAuthCredentials.username ?? '');
-            const expPass = String(reqSpec.basicAuthCredentials.password ?? '');
-            if (!authVal || !/^Basic\s+/i.test(authVal)) {
-                matched = false;
-                reason = 'Missing Basic Authorization header (basicAuthCredentials).';
-            } else {
-                try {
-                    const decoded = atob(authVal.replace(/^Basic\s+/i, '').trim());
-                    const colonIdx = decoded.indexOf(':');
-                    const gotUser = colonIdx >= 0 ? decoded.slice(0, colonIdx) : decoded;
-                    const gotPass = colonIdx >= 0 ? decoded.slice(colonIdx + 1) : '';
-                    if (gotUser !== expUser || gotPass !== expPass) {
-                        matched = false;
-                        reason = 'Basic Auth credentials mismatch.';
-                    }
-                } catch (_) {
-                    matched = false;
-                    reason = 'Invalid Base64 in Basic Authorization header.';
-                }
-            }
-        }
-
         const pgBodyEl = document.getElementById('playgroundBodyInput');
         const reqBody = pgBodyEl ? pgBodyEl.value : '';
-        if (matched && Array.isArray(reqSpec.bodyPatterns) && reqSpec.bodyPatterns.length > 0) {
-            for (const rule of reqSpec.bodyPatterns) {
-                const res = evaluateBodyPattern(rule, reqBody);
-                if (!res.ok) {
-                    matched = false;
-                    reason = res.reason;
-                    break;
+        const reqCtx = {
+            method: reqMethod,
+            path: reqPath,
+            searchParams,
+            headersLower,
+            body: reqBody
+        };
+
+        // Gather all stubs in the project; if a mock is open in Mock Editor, evaluate its live unsaved edits too
+        const rawCandidates = db.stubs
+            .filter(s => s.projectId === proj.id)
+            .map(s => {
+                if (state.contextLevel === 'mock' && state.editingStubId === s.id) {
+                    syncFormToJson();
+                    try {
+                        return {
+                            id: s.id,
+                            name: document.getElementById('mockNameInput').value.trim() || s.name,
+                            priority: Math.max(1, parseInt(document.getElementById('mockPriorityInput').value || '1', 10)),
+                            enabled: document.getElementById('mockEnabledCheckbox').checked,
+                            mapping: JSON.parse(state.currentMappingJson || '{}')
+                        };
+                    } catch (_) {
+                        // fallback to saved
+                    }
                 }
+                let mapping = {};
+                try { mapping = JSON.parse(s.mappingJson || '{}'); } catch (_) { mapping = {}; }
+                return { id: s.id, name: s.name, priority: s.priority || 1, enabled: s.enabled, mapping };
+            });
+
+        if (state.contextLevel === 'mock' && !state.editingStubId) {
+            syncFormToJson();
+            try {
+                rawCandidates.unshift({
+                    id: 'draft-new-mock',
+                    name: (document.getElementById('mockNameInput').value.trim() || 'New Mock') + ' (Unsaved)',
+                    priority: Math.max(1, parseInt(document.getElementById('mockPriorityInput').value || '1', 10)),
+                    enabled: document.getElementById('mockEnabledCheckbox').checked,
+                    mapping: JSON.parse(state.currentMappingJson || '{}')
+                });
+            } catch (_) {
+                // ignore
             }
         }
 
+        const activeCandidates = rawCandidates
+            .filter(c => c.enabled)
+            .sort((a, b) => (a.priority || 1) - (b.priority || 1));
+
+        let winningCandidate = null;
+        const mismatchNotes = [];
+        for (const cand of activeCandidates) {
+            const res = evaluateSingleStubMatch(cand.mapping, reqCtx);
+            if (res.ok) {
+                winningCandidate = cand;
+                break;
+            }
+            mismatchNotes.push(`${cand.name}: ${res.reason}`);
+        }
+
+        const matched = Boolean(winningCandidate);
+        const respSpec = winningCandidate ? (winningCandidate.mapping.response || {}) : {};
         const configuredDelay = matched ? Math.max(0, parseInt(respSpec.fixedDelayMilliseconds || 0, 10) || 0) : 0;
         const waitMs = Math.min(configuredDelay, 1500);
 
@@ -1835,14 +2088,26 @@
             const headersJson = Object.keys(evalHeaders).length > 0 ? JSON.stringify(evalHeaders, null, 2) : '';
             const latencyDisplay = configuredDelay > 0 ? `${configuredDelay + 3} ms (simulated delay: ${configuredDelay} ms)` : '4 ms';
 
+            const summaryText = matched
+                ? `Matched Mock: ${winningCandidate.name} (Priority ${winningCandidate.priority || 1})`
+                : (activeCandidates.length === 0
+                    ? `No active mocks in project "${proj.name}".`
+                    : `No active mock matched (checked ${activeCandidates.length} active mock${activeCandidates.length > 1 ? 's' : ''}).`);
+
+            const diagnosticHtml = !matched && mismatchNotes.length > 0
+                ? `<div class="mb-3 px-2 py-2 rounded small" style="background: #FBF7F3; border: 1px solid var(--border);"><div class="fw-semibold text-secondary mb-1">Closest checks:</div><ul class="mb-0 ps-3 text-secondary">${mismatchNotes.slice(0, 5).map(n => `<li>${escapeHtml(n)}</li>`).join('')}</ul></div>`
+                : '';
+
+            resultBox.classList.remove('hidden');
             resultBox.innerHTML = `
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 pb-2 border-bottom">
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <span class="sem-badge ${statusBadgeClass}">${escapeHtml(statusLabel)}</span>
-                        <span class="small ${matched ? 'text-success fw-medium' : 'text-danger fw-medium'}">${escapeHtml(reason)}</span>
+                        <span class="small ${matched ? 'text-success fw-medium' : 'text-danger fw-medium'}">${escapeHtml(summaryText)}</span>
                     </div>
                     <span class="small text-secondary mono">${escapeHtml(latencyDisplay)}</span>
                 </div>
+                ${diagnosticHtml}
                 <div class="row g-3">
                     <div class="col-md-5">
                         <div class="log-detail-label">Response Headers</div>
@@ -1862,8 +2127,8 @@
                 method: reqMethod,
                 url: fullInput,
                 matched,
-                matchedStubId: matched ? (state.editingStubId || null) : null,
-                matchedName: matched ? (document.getElementById('mockNameInput').value.trim() || 'Mock') : null,
+                matchedStubId: matched && winningCandidate.id !== 'draft-new-mock' ? winningCandidate.id : null,
+                matchedName: matched ? winningCandidate.name : null,
                 status: statusCode,
                 latencyMs: configuredDelay > 0 ? configuredDelay + 3 : 4,
                 reqHeaders: { Host: [`localhost:${proj.port}`], 'User-Agent': ['Mockalatte-Playground'], ...sentHeadersObj },
@@ -2258,6 +2523,7 @@
                 state.contextLevel = 'mock';
                 state.activeWsTab = 'editor';
                 state.logFilter = 'mock';
+                state.playgroundDirty = false;
                 renderSidebarTree();
                 renderWorkspace();
                 return;
@@ -2273,6 +2539,7 @@
                 state.contextLevel = 'project';
                 state.activeWsTab = 'detail';
                 state.logFilter = 'all';
+                state.playgroundDirty = false;
                 renderSidebarTree();
                 renderWorkspace();
             }
@@ -2459,11 +2726,12 @@
         document.querySelectorAll('[data-editor-tab]').forEach(btn => {
             btn.addEventListener('click', () => {
                 state.activeEditorTab = btn.dataset.editorTab;
-                if (state.activeEditorTab === 'playground' && !state.playgroundDirty) {
-                    syncPlaygroundDefaults(false);
-                }
                 renderEditorSubTabs();
             });
+        });
+
+        document.getElementById('playgroundPresetSelect').addEventListener('change', (e) => {
+            syncPlaygroundDefaults(true, e.target.value);
         });
 
         document.getElementById('playgroundMethodSelect').addEventListener('change', () => {
@@ -2480,9 +2748,27 @@
         });
         document.getElementById('playgroundSendBtn').addEventListener('click', executePlaygroundTest);
 
+        document.getElementById('playgroundAuthTypeSelect').addEventListener('change', () => {
+            updatePlaygroundAuthVisibility();
+            state.playgroundDirty = true;
+            updatePlaygroundCurl();
+        });
+        [
+            'playgroundBearerTokenInput',
+            'playgroundBasicUserInput',
+            'playgroundBasicPassInput',
+            'playgroundApiKeyNameInput',
+            'playgroundApiKeyValInput'
+        ].forEach(id => {
+            document.getElementById(id).addEventListener('input', () => {
+                state.playgroundDirty = true;
+                updatePlaygroundCurl();
+            });
+        });
+
         document.getElementById('addPlaygroundHeaderBtn').addEventListener('click', () => {
             const list = document.getElementById('playgroundHeadersList');
-            if (!list.querySelector('.pg-header-row')) list.innerHTML = '';
+            list.classList.add('mt-2');
             const wrapper = document.createElement('div');
             wrapper.innerHTML = createPlaygroundHeaderRowHtml('', '').trim();
             const row = wrapper.firstElementChild;
@@ -2504,15 +2790,31 @@
             if (!removeBtn) return;
             removeBtn.closest('.pg-header-row').remove();
             if (!pgHeadersList.querySelector('.pg-header-row')) {
-                pgHeadersList.innerHTML = `<div class="small text-muted">No request headers. Click <strong>+ Add Header</strong> to send headers such as <code>Authorization</code>.</div>`;
+                pgHeadersList.innerHTML = '';
+                pgHeadersList.classList.remove('mt-2');
             }
             state.playgroundDirty = true;
             updatePlaygroundCurl();
         });
         document.getElementById('playgroundBodyInput').addEventListener('input', () => {
             state.playgroundDirty = true;
+            updateJsonStatusBadge('playgroundBodyBadge', document.getElementById('playgroundBodyInput').value);
             updatePlaygroundCurl();
         });
+        document.getElementById('formatPlaygroundBodyBtn').addEventListener('click', () => {
+            formatJsonTextarea('playgroundBodyInput', 'playgroundBodyHighlight', 'playgroundBodyBadge', () => {
+                state.playgroundDirty = true;
+                updatePlaygroundCurl();
+            });
+        });
+
+        bindJsonHighlightEvents('playgroundBodyInput', 'playgroundBodyHighlight');
+        bindJsonHighlightEvents('mockResponseBodyTextarea', 'mockResponseBodyHighlight');
+        bindJsonHighlightEvents(
+            'reqBodyPatternTextarea',
+            'reqBodyPatternHighlight',
+            () => document.getElementById('reqBodyMatchTypeSelect').value === 'equalToJson'
+        );
 
         document.getElementById('copyPlaygroundCurlBtn').addEventListener('click', () => {
             const btn = document.getElementById('copyPlaygroundCurlBtn');
@@ -2694,6 +2996,9 @@
         });
 
         document.getElementById('reqBodyPatternTextarea').addEventListener('input', syncFormToJson);
+        document.getElementById('formatReqBodyJsonBtn').addEventListener('click', () => {
+            formatJsonTextarea('reqBodyPatternTextarea', 'reqBodyPatternHighlight', 'reqBodyJsonBadge', syncFormToJson);
+        });
 
         function addResponseHeaderRow(defaultKey = '', defaultValue = '') {
             const list = document.getElementById('responseHeadersList');

@@ -713,6 +713,57 @@ button.user-chip:hover {
     line-height: 1.45;
 }
 
+.json-hl-wrap {
+    position: relative;
+    background: #1E1815;
+    border-radius: 0.375rem;
+    overflow: hidden;
+}
+.json-hl-backdrop {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 14px;
+    border: 1px solid transparent;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.55;
+    letter-spacing: 0;
+    tab-size: 2;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    overflow: hidden;
+    pointer-events: none;
+    color: #F5EFEA;
+    z-index: 1;
+}
+.json-hl-wrap.sm .json-hl-backdrop {
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.45;
+}
+.json-hl-input {
+    position: relative;
+    z-index: 2;
+    background: transparent !important;
+    color: transparent !important;
+    caret-color: #F5EFEA;
+    letter-spacing: 0;
+    tab-size: 2;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+.json-hl-input:focus {
+    background: transparent !important;
+    color: transparent !important;
+}
+.json-hl-input::selection {
+    background: rgba(198, 139, 89, 0.35);
+    color: transparent;
+}
+
 .code-box {
     position: relative;
     margin-top: 4px;
