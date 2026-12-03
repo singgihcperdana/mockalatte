@@ -535,7 +535,7 @@ button.user-chip:hover {
     color: var(--text-secondary);
     border-radius: 5px;
     padding: 2px 6px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
 }
