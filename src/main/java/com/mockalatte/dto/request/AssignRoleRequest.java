@@ -1,4 +1,4 @@
-package com.mockalatte.dto;
+package com.mockalatte.dto.request;
 
 import com.mockalatte.entity.UserRole;
 import jakarta.validation.constraints.NotNull;

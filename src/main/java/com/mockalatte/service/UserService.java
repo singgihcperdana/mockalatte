@@ -1,8 +1,8 @@
 package com.mockalatte.service;
 
-import com.mockalatte.dto.CreateUserRequest;
-import com.mockalatte.dto.UpdateUserRequest;
-import com.mockalatte.dto.UserResponse;
+import com.mockalatte.dto.request.CreateUserRequest;
+import com.mockalatte.dto.request.UpdateUserRequest;
+import com.mockalatte.dto.response.UserResponse;
 import com.mockalatte.entity.User;
 import com.mockalatte.entity.UserProjectAccess;
 import com.mockalatte.entity.UserRole;

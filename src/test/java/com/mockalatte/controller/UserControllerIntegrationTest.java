@@ -1,9 +1,9 @@
 package com.mockalatte.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.mockalatte.dto.AssignRoleRequest;
-import com.mockalatte.dto.CreateUserRequest;
-import com.mockalatte.dto.UpdateUserRequest;
+import com.mockalatte.dto.request.AssignRoleRequest;
+import com.mockalatte.dto.request.CreateUserRequest;
+import com.mockalatte.dto.request.UpdateUserRequest;
 import com.mockalatte.entity.Project;
 import com.mockalatte.entity.User;
 import com.mockalatte.entity.UserProjectAccess;

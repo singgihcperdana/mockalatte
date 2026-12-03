@@ -1,4 +1,4 @@
-package com.mockalatte.dto;
+package com.mockalatte.dto.response;
 
 import com.mockalatte.entity.User;
 import com.mockalatte.entity.UserRole;
