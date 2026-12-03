@@ -181,6 +181,9 @@ code {
     padding: 12px 20px;
 }
 
+.offcanvas.offcanvas-coffee {
+    transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+}
 .offcanvas-coffee .offcanvas-header {
     background-color: var(--brand-primary);
     color: #fff;
@@ -243,7 +246,7 @@ code {
 }
 
 .topbar {
-    height: 66px;
+    height: 61px;
     background: var(--surface);
     border-top: 3px solid var(--brand-primary);
     border-bottom: 1px solid var(--border);
@@ -254,6 +257,53 @@ code {
     width: 1px;
     height: 24px;
     background: var(--border);
+    flex-shrink: 0;
+}
+
+.playground-edge-dock {
+    position: fixed;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 1035;
+    width: 44px;
+    height: 124px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    pointer-events: auto;
+}
+.playground-edge-handle {
+    height: 34px;
+    transform-origin: calc(100% - 17px) 50%;
+    transform: rotate(-90deg);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--brand-primary);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    padding: 0 14px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(73, 23, 1, 0.20);
+    cursor: pointer;
+    will-change: transform;
+    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+.playground-edge-dock:hover .playground-edge-handle,
+.playground-edge-handle:focus-visible {
+    background: var(--brand-primary-hover);
+    transform: rotate(0deg);
+    box-shadow: 0 8px 22px rgba(73, 23, 1, 0.28);
+    color: #fff;
+}
+body:has(#playgroundDrawer.show) .playground-edge-dock {
+    opacity: 0;
+    pointer-events: none;
 }
 
 .nav-pills .nav-link {

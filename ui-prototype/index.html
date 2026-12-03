@@ -12,14 +12,10 @@
         <!-- TOP BAR -->
         <header class="topbar navbar navbar-expand-lg px-3 py-0">
             <a id="brandHomeLink" href="./" class="d-flex align-items-center text-decoration-none" title="Back to Projects">
-                <img src="./assets/logo-horizontal.png" alt="Mockalatte" style="height: 60px; width: auto; display: block;">
+                <img src="./assets/logo-horizontal.png" alt="Mockalatte" style="height: 48px; width: auto; display: block; transform: scale(1.16); transform-origin: left center;">
             </a>
 
             <div class="d-flex align-items-center gap-2 ms-auto flex-wrap">
-                <button type="button" id="openPlaygroundDrawerBtn" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" style="height: 32px;" data-bs-toggle="offcanvas" data-bs-target="#playgroundDrawer" aria-controls="playgroundDrawer" title="Open API Playground">
-                    <svg width="11" height="11" viewBox="0 0 16 16" fill="var(--sem-green-text)" aria-hidden="true"><path d="M4 3.2v9.6a.6.6 0 0 0 .92.51l7.6-4.8a.6.6 0 0 0 0-1.02L4.92 2.69A.6.6 0 0 0 4 3.2z"/></svg>
-                    <span>Playground</span>
-                </button>
                 <button type="button" id="navUsersBtn" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 32px; padding: 0;" title="Users &amp; Project Access" aria-label="Users &amp; Project Access">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
@@ -515,6 +511,14 @@
                 </div>
             </div>
         </div>
+    </div>
+
+    <!-- PLAYGROUND FLOATING EDGE HANDLE -->
+    <div class="playground-edge-dock">
+        <button type="button" id="openPlaygroundDrawerBtn" class="playground-edge-handle" data-bs-toggle="offcanvas" data-bs-target="#playgroundDrawer" aria-controls="playgroundDrawer" title="Open API Playground">
+            <svg width="11" height="11" viewBox="0 0 16 16" fill="#6EE7B7" aria-hidden="true"><path d="M4 3.2v9.6a.6.6 0 0 0 .92.51l7.6-4.8a.6.6 0 0 0 0-1.02L4.92 2.69A.6.6 0 0 0 4 3.2z"/></svg>
+            <span>Playground</span>
+        </button>
     </div>
 
     <!-- PLAYGROUND SLIDE-OVER DRAWER (OFFCANVAS) -->
