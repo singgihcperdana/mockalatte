@@ -19,20 +19,16 @@
 
                 <div>
                     <label for="username" class="form-label">Username</label>
-                    <input id="username" type="text" class="form-control" placeholder="Enter username" value="admin" required autofocus>
+                    <input id="username" type="text" class="form-control" placeholder="Enter username" required autofocus>
                 </div>
 
                 <div>
                     <label for="password" class="form-label">Password</label>
-                    <input id="password" type="password" class="form-control" placeholder="Enter password" value="admin123" required>
+                    <input id="password" type="password" class="form-control" placeholder="Enter password" required>
                 </div>
 
-                <button type="submit" class="btn btn-primary w-100 mt-1">Sign In to Mockalatte</button>
+                <button type="submit" class="btn btn-primary w-100 mt-1">Sign In</button>
             </form>
-
-            <div class="border-top mt-4 pt-3 text-center">
-                <span class="small text-secondary">Default Admin: <code>admin</code> / <code>admin123</code></span>
-            </div>
         </main>
     </div>
 
@@ -47,7 +43,7 @@
 
             fetch('./api/auth/me', { credentials: 'same-origin' })
                 .then(res => {
-                    if (res.ok) window.location.href = './index.html';
+                    if (res.ok) window.location.href = './';
                 })
                 .catch(() => {});
 
@@ -78,7 +74,7 @@
                         errBox.classList.remove('hidden');
                         return;
                     }
-                    window.location.href = './index.html';
+                    window.location.href = './';
                 } catch (_) {
                     errBox.textContent = 'Unable to reach server. Please ensure Mockalatte backend is running.';
                     errBox.classList.remove('hidden');

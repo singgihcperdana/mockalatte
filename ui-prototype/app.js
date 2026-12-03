@@ -165,7 +165,7 @@
             headers
         });
         if (res.status === 401) {
-            window.location.href = './login.html';
+            window.location.href = './login';
             throw new Error('Session expired');
         }
         const payload = await res.json().catch(() => ({}));
@@ -2268,7 +2268,7 @@
             } catch (_) {
                 // ignore
             }
-            window.location.href = './login.html';
+            window.location.href = './login';
         });
 
         document.getElementById('brandHomeLink').addEventListener('click', (e) => {

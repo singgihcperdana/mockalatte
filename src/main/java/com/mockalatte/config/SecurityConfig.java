@@ -30,6 +30,7 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/",
                                 "/index.html",
+                                "/login",
                                 "/login.html",
                                 "/styles.css",
                                 "/app.js",
