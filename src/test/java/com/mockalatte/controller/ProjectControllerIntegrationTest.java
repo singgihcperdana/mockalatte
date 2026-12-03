@@ -101,17 +101,21 @@ class ProjectControllerIntegrationTest {
         mockMvc.perform(get("/api/projects")
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)));
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data", hasSize(2)));
 
         mockMvc.perform(get("/api/projects")
                         .with(user("singgih").roles("DEVELOPER")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].name").value("product"));
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data", hasSize(1)))
+                .andExpect(jsonPath("$.data[0].name").value("product"));
 
         mockMvc.perform(get("/api/projects/{id}", financeProject.getId())
                         .with(user("singgih").roles("DEVELOPER")))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").isNotEmpty());
     }
 
     @Test
@@ -120,26 +124,27 @@ class ProjectControllerIntegrationTest {
                         .param("port", "8080")
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.available").value(false));
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.available").value(false));
 
         mockMvc.perform(get("/api/projects/check-port")
                         .param("port", "19001")
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.available").value(false));
+                .andExpect(jsonPath("$.data.available").value(false));
 
         mockMvc.perform(get("/api/projects/check-port")
                         .param("port", "19001")
                         .param("excludeProjectId", productProject.getId().toString())
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.available").value(true));
+                .andExpect(jsonPath("$.data.available").value(true));
 
         mockMvc.perform(get("/api/projects/check-port")
                         .param("port", "19055")
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.available").value(true));
+                .andExpect(jsonPath("$.data.available").value(true));
     }
 
     @Test
@@ -157,8 +162,10 @@ class ProjectControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(createReq)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.name").value("payment"))
-                .andExpect(jsonPath("$.port").value(19004));
+                .andExpect(jsonPath("$.status").value(201))
+                .andExpect(jsonPath("$.error").doesNotExist())
+                .andExpect(jsonPath("$.data.name").value("payment"))
+                .andExpect(jsonPath("$.data.port").value(19004));
 
         Project created = projectRepository.findByNameIgnoreCase("payment").orElseThrow();
 
@@ -168,13 +175,17 @@ class ProjectControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(updateReq)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("payment-v2"))
-                .andExpect(jsonPath("$.port").value(19005))
-                .andExpect(jsonPath("$.enabled").value(false));
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.name").value("payment-v2"))
+                .andExpect(jsonPath("$.data.port").value(19005))
+                .andExpect(jsonPath("$.data.enabled").value(false));
 
         mockMvc.perform(delete("/api/projects/{id}", created.getId())
                         .with(user("admin").roles("ADMIN")))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data").doesNotExist())
+                .andExpect(jsonPath("$.error").doesNotExist());
 
         assertThat(projectRepository.findById(created.getId())).isEmpty();
     }

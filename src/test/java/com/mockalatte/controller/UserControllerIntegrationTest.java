@@ -107,10 +107,12 @@ class UserControllerIntegrationTest {
         mockMvc.perform(get("/api/users/profile")
                         .with(user("singgih").roles("DEVELOPER")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.username").value("singgih"))
-                .andExpect(jsonPath("$.role").value("DEVELOPER"))
-                .andExpect(jsonPath("$.projectIds", hasSize(1)))
-                .andExpect(jsonPath("$.projectIds[0]").value(productProject.getId().toString()));
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.error").doesNotExist())
+                .andExpect(jsonPath("$.data.username").value("singgih"))
+                .andExpect(jsonPath("$.data.role").value("DEVELOPER"))
+                .andExpect(jsonPath("$.data.projectIds", hasSize(1)))
+                .andExpect(jsonPath("$.data.projectIds[0]").value(productProject.getId().toString()));
     }
 
     @Test
@@ -122,13 +124,15 @@ class UserControllerIntegrationTest {
         mockMvc.perform(get("/api/users")
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)));
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data", hasSize(2)));
 
         mockMvc.perform(get("/api/users/{id}", devUser.getId())
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.username").value("singgih"))
-                .andExpect(jsonPath("$.projectIds[0]").value(productProject.getId().toString()));
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.username").value("singgih"))
+                .andExpect(jsonPath("$.data.projectIds[0]").value(productProject.getId().toString()));
     }
 
     @Test
@@ -146,10 +150,12 @@ class UserControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.username").value("tono"))
-                .andExpect(jsonPath("$.role").value("DEVELOPER"))
-                .andExpect(jsonPath("$.passwordHash").doesNotExist())
-                .andExpect(jsonPath("$.projectIds", containsInAnyOrder(
+                .andExpect(jsonPath("$.status").value(201))
+                .andExpect(jsonPath("$.error").doesNotExist())
+                .andExpect(jsonPath("$.data.username").value("tono"))
+                .andExpect(jsonPath("$.data.role").value("DEVELOPER"))
+                .andExpect(jsonPath("$.data.passwordHash").doesNotExist())
+                .andExpect(jsonPath("$.data.projectIds", containsInAnyOrder(
                         productProject.getId().toString(),
                         financeProject.getId().toString()
                 )));
@@ -157,12 +163,14 @@ class UserControllerIntegrationTest {
         User saved = userRepository.findByUsernameIgnoreCase("tono").orElseThrow();
         assertThat(passwordEncoder.matches("secret123", saved.getPasswordHash())).isTrue();
 
-        // Duplicate username should fail with 400
         mockMvc.perform(post("/api/users")
                         .with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.data").doesNotExist())
+                .andExpect(jsonPath("$.error").isNotEmpty());
     }
 
     @Test
@@ -181,13 +189,13 @@ class UserControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.projectIds", hasSize(1)))
-                .andExpect(jsonPath("$.projectIds[0]").value(financeProject.getId().toString()));
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.projectIds", hasSize(1)))
+                .andExpect(jsonPath("$.data.projectIds[0]").value(financeProject.getId().toString()));
 
         User updated = userRepository.findById(devUser.getId()).orElseThrow();
         assertThat(updated.getPasswordHash()).isEqualTo(originalHash);
 
-        // Built-in admin cannot be downgraded or disabled
         UpdateUserRequest invalidAdminReq = new UpdateUserRequest(
                 "admin",
                 "",
@@ -199,7 +207,9 @@ class UserControllerIntegrationTest {
                         .with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(invalidAdminReq)))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").isNotEmpty());
     }
 
     @Test
@@ -217,8 +227,9 @@ class UserControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value("ADMIN"))
-                .andExpect(jsonPath("$.projectIds", hasSize(0)));
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.role").value("ADMIN"))
+                .andExpect(jsonPath("$.data.projectIds", hasSize(0)));
 
         assertThat(accessRepository.findByIdUserId(devUser.getId())).isEmpty();
     }
@@ -227,13 +238,18 @@ class UserControllerIntegrationTest {
     void deleteUser_deletesDeveloperAndAccess_butProtectsAdminAndSelf() throws Exception {
         mockMvc.perform(delete("/api/users/{id}", devUser.getId())
                         .with(user("admin").roles("ADMIN")))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data").doesNotExist())
+                .andExpect(jsonPath("$.error").doesNotExist());
 
         assertThat(userRepository.findById(devUser.getId())).isEmpty();
         assertThat(accessRepository.findByIdUserId(devUser.getId())).isEmpty();
 
         mockMvc.perform(delete("/api/users/{id}", adminUser.getId())
                         .with(user("admin").roles("ADMIN")))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").isNotEmpty());
     }
 }
