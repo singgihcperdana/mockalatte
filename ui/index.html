@@ -410,14 +410,13 @@
                 </div>
             </div>
             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-                <div class="d-flex align-items-center gap-2">
-                    <button type="button" id="backFromLogsBtn" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center justify-content-center" style="width: 30px; height: 30px; padding: 0;" title="Back to Projects" aria-label="Back to Projects">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <polyline points="15 18 9 12 15 6"/>
-                        </svg>
-                    </button>
-                    <h1 class="h6 fw-bold mb-0" style="color: var(--brand-primary);">Request Logs</h1>
-                </div>
+                <h1 class="h6 fw-bold mb-0" style="color: var(--brand-primary);">Request Logs</h1>
+                <button type="button" id="backFromLogsBtn" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center justify-content-center" style="width: 30px; height: 30px; padding: 0;" title="Close Request Logs" aria-label="Close Request Logs">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
             </div>
             <div class="d-flex flex-column gap-3">
                 <div class="card">
@@ -451,13 +450,14 @@
 
         <!-- VIEW 3: USERS & PROJECT ACCESS (ADMIN ONLY) -->
         <div id="usersView" class="workspace-content hidden" style="flex:1; overflow-y:auto;">
-            <div class="d-flex align-items-center gap-2 mb-3">
-                <button type="button" id="backToProjectsBtn" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center justify-content-center" style="width: 30px; height: 30px; padding: 0;" title="Back to Projects" aria-label="Back to Projects">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                <h1 class="h6 fw-bold mb-0" style="color: var(--brand-primary);">Users &amp; Project Access</h1>
+                <button type="button" id="backToProjectsBtn" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center justify-content-center" style="width: 30px; height: 30px; padding: 0;" title="Close Users &amp; Project Access" aria-label="Close Users &amp; Project Access">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polyline points="15 18 9 12 15 6"/>
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
                     </svg>
                 </button>
-                <h1 class="h6 fw-bold mb-0" style="color: var(--brand-primary);">Users &amp; Project Access</h1>
             </div>
             <div class="row g-3 align-items-start">
                 <!-- LEFT: USER LIST -->

@@ -2,6 +2,15 @@
   <img src="./ui/assets/logo-stacked-3.png" alt="Mockalatte" width="220">
 </p>
 
+<p align="center">
+  <a href="https://github.com/singgihcperdana/mockalatte/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/singgihcperdana/mockalatte/ci.yml?branch=main&logo=github&label=CI" alt="CI"></a>
+  <a href="https://github.com/singgihcperdana/mockalatte/releases"><img src="https://img.shields.io/github/v/release/singgihcperdana/mockalatte?include_prereleases&logo=github&label=release" alt="Release"></a>
+  <a href="https://github.com/singgihcperdana/mockalatte/releases"><img src="https://img.shields.io/github/downloads/singgihcperdana/mockalatte/total?logo=github&label=downloads" alt="Downloads"></a>
+  <img src="https://img.shields.io/badge/Java-21-orange?logo=openjdk" alt="Java 21">
+  <img src="https://img.shields.io/badge/Spring%20Boot-3.4-6DB33F?logo=springboot&logoColor=white" alt="Spring Boot 3.4">
+  <a href="./LICENSE"><img src="https://img.shields.io/github/license/singgihcperdana/mockalatte?logo=opensourceinitiative&color=brightgreen" alt="License"></a>
+</p>
+
 # Mockalatte
 
 Multi-port HTTP mock server manager with a clean, offline-ready web UI built on Java 21, Spring Boot, and WireMock.
