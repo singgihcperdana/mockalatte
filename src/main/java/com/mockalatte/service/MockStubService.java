@@ -118,7 +118,7 @@ public class MockStubService {
                         ordered.set(entry.getKey(), entry.getValue());
                     }
                 });
-                return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(ordered);
+                return objectMapper.writeValueAsString(ordered);
             }
         } catch (Exception ignored) {
             // keep validated mappingJson as-is if unexpected JSON structure
