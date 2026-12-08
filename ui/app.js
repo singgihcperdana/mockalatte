@@ -214,12 +214,56 @@
         db.logs[projectId] = logs || [];
     }
 
+    const SELECTION_STORAGE_PREFIX = 'mockalatte:lastSelection:';
+    const SELECTION_TTL_MS = 24 * 60 * 60 * 1000;
+
+    function getSelectionStorageKey() {
+        return state.currentUsername ? `${SELECTION_STORAGE_PREFIX}${state.currentUsername}` : null;
+    }
+
+    function saveLastSelection() {
+        const key = getSelectionStorageKey();
+        if (!key) return;
+        try {
+            if (!state.activeProjectId) {
+                localStorage.removeItem(key);
+                return;
+            }
+            localStorage.setItem(key, JSON.stringify({
+                projectId: state.activeProjectId,
+                stubId: state.contextLevel === 'mock' ? state.editingStubId : null,
+                contextLevel: state.contextLevel,
+                savedAt: Date.now()
+            }));
+        } catch (_) {
+            // ignore storage quota/privacy errors
+        }
+    }
+
+    function loadLastSelection() {
+        const key = getSelectionStorageKey();
+        if (!key) return null;
+        try {
+            const raw = localStorage.getItem(key);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed.savedAt !== 'number' || (Date.now() - parsed.savedAt) > SELECTION_TTL_MS) {
+                localStorage.removeItem(key);
+                return null;
+            }
+            return parsed;
+        } catch (_) {
+            localStorage.removeItem(key);
+            return null;
+        }
+    }
+
     async function loadProjectsAndStubs() {
         const prevExpanded = new Map(db.projects.map(p => [p.id, p.expanded]));
         const projects = await apiFetch('/projects');
-        db.projects = (projects || []).map((p, idx) => ({
+        db.projects = (projects || []).map(p => ({
             ...p,
-            expanded: prevExpanded.has(p.id) ? prevExpanded.get(p.id) : idx === 0
+            expanded: prevExpanded.has(p.id) ? prevExpanded.get(p.id) : false
         }));
 
         const validIds = new Set(db.projects.map(p => p.id));
@@ -254,12 +298,27 @@
 
         await loadProjectsAndStubs();
 
-        if (db.projects.length > 0) {
-            state.activeProjectId = db.projects[0].id;
-            state.contextLevel = 'project';
-            state.activeWsTab = 'detail';
-            state.logFilter = 'all';
-            await ensureProjectStubsLoaded(state.activeProjectId).catch(() => {});
+        state.activeProjectId = null;
+        state.editingStubId = null;
+        state.contextLevel = 'project';
+        state.activeWsTab = 'detail';
+        state.logFilter = 'all';
+
+        const saved = loadLastSelection();
+        if (saved && saved.projectId) {
+            const restoredProj = getProjectById(saved.projectId);
+            if (restoredProj) {
+                restoredProj.expanded = true;
+                state.activeProjectId = restoredProj.id;
+                await ensureProjectStubsLoaded(restoredProj.id).catch(() => {});
+                if (saved.contextLevel === 'mock' && saved.stubId && db.stubs.some(s => s.id === saved.stubId && s.projectId === restoredProj.id)) {
+                    state.contextLevel = 'mock';
+                    state.editingStubId = saved.stubId;
+                    state.activeWsTab = 'editor';
+                }
+            } else {
+                saveLastSelection();
+            }
         }
     }
 
@@ -354,7 +413,7 @@
         if (wsOpenLogsBtn) {
             wsOpenLogsBtn.classList.toggle('hidden', !hasProjects);
             wsOpenLogsBtn.classList.toggle('btn-primary', isLogsView);
-            wsOpenLogsBtn.classList.toggle('btn-dark', !isLogsView);
+            wsOpenLogsBtn.classList.toggle('btn-outline-secondary', !isLogsView);
         }
 
         const pgDock = document.getElementById('playgroundEdgeDock');
@@ -463,8 +522,8 @@
             state.logFilter = 'all';
             return;
         }
-        if (!accessible.some(p => p.id === state.activeProjectId)) {
-            state.activeProjectId = accessible[0].id;
+        if (state.activeProjectId && !accessible.some(p => p.id === state.activeProjectId)) {
+            state.activeProjectId = null;
             state.editingStubId = null;
             state.contextLevel = 'project';
             state.activeWsTab = 'detail';
@@ -474,20 +533,28 @@
 
     function renderWorkspace() {
         ensureValidSelection();
+        saveLastSelection();
         const accessible = getAccessibleProjects();
         const emptyBox = document.getElementById('emptyProjectWorkspace');
         const activeBox = document.getElementById('activeProjectWorkspace');
+        const homeWelcomeBox = document.getElementById('homeWelcomeBox');
+        const noProjectsBox = document.getElementById('noProjectsEmptyBox');
 
         if (!state.activeProjectId || accessible.length === 0) {
             emptyBox.classList.remove('hidden');
             activeBox.classList.add('hidden');
-            const emptyTitle = document.getElementById('emptyProjectTitle');
-            if (emptyTitle) {
-                emptyTitle.textContent = isAdmin() ? 'No Projects Yet' : 'No Accessible Projects Yet';
+            const hasProjects = accessible.length > 0;
+            if (homeWelcomeBox) homeWelcomeBox.classList.toggle('hidden', !hasProjects);
+            if (noProjectsBox) noProjectsBox.classList.toggle('hidden', hasProjects);
+            if (!hasProjects) {
+                const emptyTitle = document.getElementById('emptyProjectTitle');
+                if (emptyTitle) {
+                    emptyTitle.textContent = isAdmin() ? 'No Projects Yet' : 'No Accessible Projects Yet';
+                }
+                document.getElementById('emptyProjectMsg').textContent = isAdmin()
+                    ? 'Click "+ New Project" in the sidebar to create your first mock project.'
+                    : 'No projects are assigned to your account yet. Contact an Admin for access.';
             }
-            document.getElementById('emptyProjectMsg').textContent = isAdmin()
-                ? 'Click "+ New Project" in the sidebar to create your first mock project.'
-                : 'No projects are assigned to your account yet. Contact an Admin for access.';
             return;
         }
 
@@ -2340,11 +2407,14 @@
         });
 
         document.getElementById('brandHomeLink').addEventListener('click', (e) => {
-            if (state.activeView !== 'projects') {
-                e.preventDefault();
-                state.activeView = 'projects';
-                renderAll();
-            }
+            e.preventDefault();
+            state.activeView = 'projects';
+            state.activeProjectId = null;
+            state.editingStubId = null;
+            state.contextLevel = 'project';
+            state.activeWsTab = 'detail';
+            db.projects.forEach(p => { p.expanded = false; });
+            renderAll();
         });
 
         async function openGlobalLogsView(projectId = null, stubId = null) {
