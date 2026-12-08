@@ -94,9 +94,3 @@ To edit files in `ui/` and see changes immediately on browser refresh (`F5`) wit
 ```bash
 mvn spring-boot:run -Dspring-boot.run.profiles=h2,dev
 ```
-
----
-
-## License
-
-[MIT](./LICENSE)
