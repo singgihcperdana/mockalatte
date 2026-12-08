@@ -33,7 +33,7 @@ public class SecurityConfig {
                                 "/login",
                                 "/login.html",
                                 "/styles.css",
-                                "/app.js",
+                                "/js/**",
                                 "/assets/**",
                                 "/vendor/**",
                                 "/api/auth/login",
