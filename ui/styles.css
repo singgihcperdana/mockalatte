@@ -118,6 +118,16 @@ code {
     font-size: 14.5px;
 }
 
+select.form-select {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+}
+
+select.form-select::picker-icon {
+    display: none;
+}
+
 .form-control-sm, .form-select-sm {
     font-size: 13.5px;
 }

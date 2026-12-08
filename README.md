@@ -26,6 +26,19 @@ Multi-port HTTP mock server manager with a clean, offline-ready web UI built on 
 
 ---
 
+## Preview
+
+### Mock Editor
+![Mock Editor](./.github/assets/screenshot-editor.png)
+
+### API Playground
+![API Playground](./.github/assets/screenshot-playground.png)
+
+### Global Request Logs
+![Global Request Logs](./.github/assets/screenshot-logs.png)
+
+---
+
 ## Quick Start (Windows / Linux)
 
 **Requirements:** Java 21+
