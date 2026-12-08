@@ -348,6 +348,19 @@
 
         const isLogsView = state.activeView === 'logs';
         const isUsersView = state.activeView === 'users';
+        const hasProjects = getAccessibleProjects().length > 0;
+
+        const wsOpenLogsBtn = document.getElementById('wsOpenLogsBtn');
+        if (wsOpenLogsBtn) {
+            wsOpenLogsBtn.classList.toggle('hidden', !hasProjects);
+            wsOpenLogsBtn.classList.toggle('btn-primary', isLogsView);
+            wsOpenLogsBtn.classList.toggle('btn-dark', !isLogsView);
+        }
+
+        const pgDock = document.getElementById('playgroundEdgeDock');
+        if (pgDock) {
+            pgDock.classList.toggle('hidden', !hasProjects);
+        }
 
         navUsersBtn.classList.toggle('btn-primary', isUsersView);
         navUsersBtn.classList.toggle('btn-outline-secondary', !isUsersView);
@@ -366,7 +379,7 @@
         const container = document.getElementById('projectTreeContainer');
 
         if (accessible.length === 0) {
-            container.innerHTML = `<div class="tree-empty-child">No projects assigned yet.</div>`;
+            container.innerHTML = `<div class="tree-empty-child">${isAdmin() ? 'No projects created yet.' : 'No projects assigned yet.'}</div>`;
             return;
         }
 
@@ -468,6 +481,10 @@
         if (!state.activeProjectId || accessible.length === 0) {
             emptyBox.classList.remove('hidden');
             activeBox.classList.add('hidden');
+            const emptyTitle = document.getElementById('emptyProjectTitle');
+            if (emptyTitle) {
+                emptyTitle.textContent = isAdmin() ? 'No Projects Yet' : 'No Accessible Projects Yet';
+            }
             document.getElementById('emptyProjectMsg').textContent = isAdmin()
                 ? 'Click "+ New Project" in the sidebar to create your first mock project.'
                 : 'No projects are assigned to your account yet. Contact an Admin for access.';
@@ -2363,6 +2380,11 @@
         }
 
         document.getElementById('wsOpenLogsBtn').addEventListener('click', async () => {
+            if (state.activeView === 'logs') {
+                state.activeView = 'projects';
+                renderAll();
+                return;
+            }
             const targetProjectId = state.activeProjectId || '__all__';
             const targetStubId = (state.contextLevel === 'mock' && state.editingStubId) ? state.editingStubId : '';
             await openGlobalLogsView(targetProjectId, targetStubId);
