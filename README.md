@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./ui/assets/logo-stacked-3.png" alt="Mockalatte" width="220">
+  <img src="./.github/assets/logo-readme.png" alt="Mockalatte" width="240">
 </p>
 
 <p align="center">
