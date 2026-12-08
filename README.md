@@ -1,0 +1,80 @@
+<p align="center">
+  <img src="./ui/assets/logo-stacked-3.png" alt="Mockalatte" width="220">
+</p>
+
+# Mockalatte
+
+Multi-port HTTP mock server manager with a clean, offline-ready web UI built on Java 21, Spring Boot, and WireMock.
+
+## Features
+
+- **Multi-port Mock Projects:** Run isolated mock servers on separate ports with start/stop toggles and port conflict checks.
+- **Visual & JSON Mock Editor:** Edit query params, request headers/body matchers, dynamic Handlebars response templates, status codes, delays, or raw Mapping JSON with syntax highlighting.
+- **Built-in API Playground:** Test mock endpoints directly from the UI, inspect matched mock rules, and copy cURL commands.
+- **Global Request Logs:** Filter matched/unmatched traffic across all projects or by project/mock with optional 5s auto-refresh.
+- **Role-Based Access Control:** `ADMIN` (manage users, project access, and projects) and `DEVELOPER` (manage mocks and view logs for assigned projects).
+- **100% Offline UI:** Zero external CDN dependencies.
+
+---
+
+## Quick Start (Windows / Linux)
+
+**Requirements:** Java 21+
+
+1. Download `mockalatte-*.jar` from [GitHub Releases](../../releases) (or build from source with `mvn package -DskipTests`).
+2. Run using the launcher or `java -jar`:
+   - **Windows:** `start.bat` (or `java -jar mockalatte-0.1.0-SNAPSHOT.jar`)
+   - **Linux / macOS:** `./start.sh` (or `java -jar mockalatte-0.1.0-SNAPSHOT.jar`)
+3. Open `http://localhost:9090`.
+
+---
+
+## Default Login
+
+On first startup, if no users exist, Mockalatte seeds a default admin account:
+
+- **Username:** `admin`
+- **Password:** `admin123`
+
+> Please change the default admin password immediately via **Users & Access** after signing in.
+
+---
+
+## Configuration (Environment Variables)
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `SERVER_PORT` | `9090` | Web UI & management API port |
+| `SPRING_PROFILES_ACTIVE` | `h2` | Database profile: `h2`, `postgres`, `mysql`, `sqlserver` |
+| `DB_URL` | `jdbc:h2:file:./data/db/mockalatte` | JDBC URL (defaults to `./data/db` for `h2`) |
+| `DB_USERNAME` | `sa` | Database username |
+| `DB_PASSWORD` | *(empty)* | Database password |
+| `WIREMOCK_MIN_PORT` | `1024` | Minimum allowed project mock port |
+| `WIREMOCK_MAX_PORT` | `65535` | Maximum allowed project mock port |
+| `MOCKALATTE_LOGS_DIR` | `./data/logs` | Directory for daily JSONL request logs |
+
+### Example: Run with PostgreSQL
+
+```bash
+SPRING_PROFILES_ACTIVE=postgres \
+DB_URL=jdbc:postgresql://localhost:5432/mockalatte \
+DB_USERNAME=postgres \
+DB_PASSWORD=secret \
+java -jar mockalatte-0.1.0-SNAPSHOT.jar
+```
+
+---
+
+## Development Mode
+
+To edit files in `ui/` and see changes immediately on browser refresh (`F5`) without restarting Spring Boot:
+
+```bash
+mvn spring-boot:run -Dspring-boot.run.profiles=h2,dev
+```
+
+---
+
+## License
+
+[MIT](./LICENSE)

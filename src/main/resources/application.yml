@@ -1,5 +1,5 @@
 server:
-  port: 9090
+  port: ${SERVER_PORT:9090}
   servlet:
     session:
       cookie:
@@ -22,12 +22,13 @@ spring:
 
 mockalatte:
   wiremock:
-    min-port: 1024
-    max-port: 65535
+    min-port: ${WIREMOCK_MIN_PORT:1024}
+    max-port: ${WIREMOCK_MAX_PORT:65535}
     reserved-ports:
       - 8080
+      - 9090
   logs:
-    dir: ./data/logs
+    dir: ${MOCKALATTE_LOGS_DIR:./data/logs}
     max-cache-per-project: 300
     max-body-preview-bytes: 16384
 
@@ -37,10 +38,10 @@ spring:
     activate:
       on-profile: h2
   datasource:
-    url: jdbc:h2:mem:mockalatte;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    url: ${DB_URL:jdbc:h2:file:./data/db/mockalatte}
     driver-class-name: org.h2.Driver
-    username: sa
-    password:
+    username: ${DB_USERNAME:sa}
+    password: ${DB_PASSWORD:}
   h2:
     console:
       enabled: true

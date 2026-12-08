@@ -1,17 +1,17 @@
 # Mockalatte — System & Database Architecture
 
-Dokumen ini merangkum rancangan arsitektur **Mockalatte** (UI & backend manajemen WireMock multi-port) berdasarkan kebutuhan yang sudah didefinisikan pada UI di [`ui/`](./ui/index.html).
+This document gives a quick overview of how **Mockalatte** works under the hood — from the web UI in [`ui/`](./ui/index.html) to the Spring Boot backend, multi-port WireMock servers, and request logging.
 
 ---
 
-## 1. Gambaran Umum & Komponen Utama
+## 1. High-Level Overview
 
-Mockalatte adalah aplikasi manajemen terpusat (berjalan di port **`8080`**) yang mengelola beberapa instance **`WireMockServer`** pada port terpisah per project (mis. `:9001`, `:9002`, `:9003`).
+Mockalatte runs as a central management app (default port **`9090`**) that manages separate **`WireMockServer`** instances on dedicated ports per project (e.g., `:9001`, `:9002`, `:9003`).
 
 ```mermaid
 flowchart LR
-    UI["Web UI (Browser)"] -->|REST API :8080| API["Mockalatte Management Backend (Java / Spring Boot)"]
-    API --> DB[("Relational DB (4 Tabel)")]
+    UI["Web UI (Browser)"] -->|REST API :9090| API["Mockalatte Backend (Java / Spring Boot)"]
+    API --> DB[("Relational DB (4 Tables)")]
     API --> WM["WireMockManager (Map&lt;UUID, WireMockServer&gt;)"]
     WM --> P1["WireMockServer :9001 (product)"]
     WM --> P2["WireMockServer :9002 (finance)"]
@@ -26,9 +26,9 @@ flowchart LR
 
 ---
 
-## 2. Desain Database (UUID-Based)
+## 2. Database Design (UUID-Based)
 
-Semua primary key dan foreign key menggunakan **`UUID` (`VARCHAR(36)`)** (tanpa `AUTO_INCREMENT`), selaras dengan ID stub bawaan WireMock.
+All primary keys and foreign keys use **`UUID` (`VARCHAR(36)`)** instead of `AUTO_INCREMENT`, matching WireMock's native stub IDs.
 
 ### Entity Relationship Diagram
 
@@ -83,171 +83,169 @@ erDiagram
     }
 ```
 
-### Detail Tabel & Kolom
+### Tables & Columns
 
 #### 2.1 `projects`
-Menyimpan konfigurasi setiap project / instance server WireMock.
+Stores each mock project and its WireMock server port settings.
 
-| Kolom | Tipe | Constraint | Keterangan |
+| Column | Type | Constraint | Notes |
 |---|---|---|---|
-| `id` | `UUID` / `VARCHAR(36)` | `PK` | ID unik project |
-| `name` | `VARCHAR(100)` | `NOT NULL, UNIQUE` | Nama project (mis. `product`, `finance`) |
-| `port` | `INT` | `NOT NULL, UNIQUE` | Port WireMock (`1024–65535`, selain `8080`) |
-| `description` | `VARCHAR(500)` | `NULL` | Deskripsi service |
-| `enabled` | `BOOLEAN` | `NOT NULL, DEFAULT TRUE` | Status aktif/nonaktif (menentukan server port jalan/berhenti) |
-| `created_at` | `TIMESTAMP` | `NOT NULL` | Waktu dibuat |
-| `updated_at` | `TIMESTAMP` | `NOT NULL` | Waktu terakhir diubah |
+| `id` | `UUID` / `VARCHAR(36)` | `PK` | Unique project ID |
+| `name` | `VARCHAR(100)` | `NOT NULL, UNIQUE` | Project name (e.g., `product`, `finance`) |
+| `port` | `INT` | `NOT NULL, UNIQUE` | WireMock port (`1024–65535`, excluding `reserved-ports` `8080` & `9090`) |
+| `description` | `VARCHAR(500)` | `NULL` | Short project description |
+| `enabled` | `BOOLEAN` | `NOT NULL, DEFAULT TRUE` | Active flag (controls whether the mock server runs) |
+| `created_at` | `TIMESTAMP` | `NOT NULL` | Created timestamp |
+| `updated_at` | `TIMESTAMP` | `NOT NULL` | Last updated timestamp |
 
-> **Catatan:** Status `running` tidak disimpan di DB karena merupakan *runtime state* dari instance `WireMockServer` yang aktif di memori.
+> **Note:** `running` is not stored in the DB — it reflects the live runtime state of the `WireMockServer` instance in memory.
 
 ---
 
 #### 2.2 `users`
-Menyimpan akun pengguna dan role untuk kontrol akses (RBAC).
+Stores user accounts and roles for access control (RBAC).
 
-| Kolom | Tipe | Constraint | Keterangan |
+| Column | Type | Constraint | Notes |
 |---|---|---|---|
-| `id` | `UUID` / `VARCHAR(36)` | `PK` | ID unik user |
-| `username` | `VARCHAR(100)` | `NOT NULL, UNIQUE` | Username login |
-| `password_hash` | `VARCHAR(255)` | `NOT NULL` | Password ter-hash (BCrypt) |
-| `role` | `VARCHAR(20)` | `NOT NULL` | `ADMIN` atau `DEVELOPER` |
-| `enabled` | `BOOLEAN` | `NOT NULL, DEFAULT TRUE` | Status aktif/nonaktif user |
-| `created_at` | `TIMESTAMP` | `NOT NULL` | Waktu dibuat |
-| `updated_at` | `TIMESTAMP` | `NOT NULL` | Waktu terakhir diubah |
+| `id` | `UUID` / `VARCHAR(36)` | `PK` | Unique user ID |
+| `username` | `VARCHAR(100)` | `NOT NULL, UNIQUE` | Login username |
+| `password_hash` | `VARCHAR(255)` | `NOT NULL` | BCrypt-hashed password |
+| `role` | `VARCHAR(20)` | `NOT NULL` | `ADMIN` or `DEVELOPER` |
+| `enabled` | `BOOLEAN` | `NOT NULL, DEFAULT TRUE` | Account active flag |
+| `created_at` | `TIMESTAMP` | `NOT NULL` | Created timestamp |
+| `updated_at` | `TIMESTAMP` | `NOT NULL` | Last updated timestamp |
 
 ---
 
 #### 2.3 `user_project_access`
-Tabel relasi *many-to-many* antara `users` (khususnya `DEVELOPER`) dan `projects`.
+Many-to-many join table linking `users` (specifically `DEVELOPER` accounts) to `projects`.
 
-| Kolom | Tipe | Constraint | Keterangan |
+| Column | Type | Constraint | Notes |
 |---|---|---|---|
-| `user_id` | `UUID` / `VARCHAR(36)` | `PK, FK -> users.id (ON DELETE CASCADE)` | ID user |
-| `project_id` | `UUID` / `VARCHAR(36)` | `PK, FK -> projects.id (ON DELETE CASCADE)` | ID project yang di-assign |
-| `assigned_at` | `TIMESTAMP` | `NOT NULL` | Waktu assignment |
+| `user_id` | `UUID` / `VARCHAR(36)` | `PK, FK -> users.id (ON DELETE CASCADE)` | User ID |
+| `project_id` | `UUID` / `VARCHAR(36)` | `PK, FK -> projects.id (ON DELETE CASCADE)` | Assigned project ID |
+| `assigned_at` | `TIMESTAMP` | `NOT NULL` | Assignment timestamp |
 
 ---
 
 #### 2.4 `mock_stubs`
-Menyimpan definisi endpoint mock untuk masing-masing project.
+Stores mock endpoint definitions for each project.
 
-| Kolom | Tipe | Constraint | Keterangan |
+| Column | Type | Constraint | Notes |
 |---|---|---|---|
-| `id` | `UUID` / `VARCHAR(36)` | `PK` | UUID stub (sama dengan ID stub di WireMock) |
-| `project_id` | `UUID` / `VARCHAR(36)` | `NOT NULL, FK -> projects.id (ON DELETE CASCADE)` | Pemilik project |
-| `name` | `VARCHAR(150)` | `NOT NULL` | Nama mock |
-| `priority` | `INT` | `NOT NULL, DEFAULT 1` | Prioritas evaluasi WireMock (angka lebih kecil dicek lebih dulu) |
+| `id` | `UUID` / `VARCHAR(36)` | `PK` | Stub UUID (matches WireMock's stub ID) |
+| `project_id` | `UUID` / `VARCHAR(36)` | `NOT NULL, FK -> projects.id (ON DELETE CASCADE)` | Owner project |
+| `name` | `VARCHAR(150)` | `NOT NULL` | Mock name (unique per project, case-insensitive) |
+| `priority` | `INT` | `NOT NULL, DEFAULT 1` | WireMock matching priority (lower numbers run first) |
 | `method` | `VARCHAR(10)` | `NOT NULL` | `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `ANY` |
-| `url_match_type` | `VARCHAR(20)` | `NOT NULL` | `urlPath` atau `urlPathPattern` |
-| `url_pattern` | `VARCHAR(500)` | `NOT NULL` | Path eksak atau regex URL |
-| `status_code` | `INT` | `NOT NULL, DEFAULT 200` | HTTP status response |
+| `url_match_type` | `VARCHAR(20)` | `NOT NULL` | `urlPath` or `urlPathPattern` |
+| `url_pattern` | `VARCHAR(500)` | `NOT NULL` | Exact path or URL regex |
+| `status_code` | `INT` | `NOT NULL, DEFAULT 200` | HTTP response status |
 | `delay_ms` | `INT` | `NOT NULL, DEFAULT 0` | `fixedDelayMilliseconds` |
-| `enabled` | `BOOLEAN` | `NOT NULL, DEFAULT TRUE` | Status aktif/nonaktif stub |
-| `mapping_json` | `TEXT` / `JSONB` | `NOT NULL` | Full WireMock StubMapping JSON |
-| `created_by` | `UUID` / `VARCHAR(36)` | `NULL, FK -> users.id (ON DELETE SET NULL)` | Pembuat mock |
-| `created_at` | `TIMESTAMP` | `NOT NULL` | Waktu dibuat |
-| `updated_at` | `TIMESTAMP` | `NOT NULL` | Waktu terakhir diubah |
+| `enabled` | `BOOLEAN` | `NOT NULL, DEFAULT TRUE` | Active flag |
+| `mapping_json` | `TEXT` / `JSONB` | `NOT NULL` | Minified WireMock `StubMapping` JSON |
+| `created_by` | `UUID` / `VARCHAR(36)` | `NULL, FK -> users.id (ON DELETE SET NULL)` | Creator user |
+| `created_at` | `TIMESTAMP` | `NOT NULL` | Created timestamp |
+| `updated_at` | `TIMESTAMP` | `NOT NULL` | Last updated timestamp |
 
-**Kenapa memakai kolom ringkasan + `mapping_json`?**
-- Kolom ringkasan (`name`, `method`, `url_pattern`, `enabled`, `priority`) membuat query sidebar tree, pencarian, dan filter sangat cepat tanpa parsing JSON.
-- `mapping_json` menyimpan struktur lengkap WireMock secara 1:1 (`queryParameters`, `headers`, `basicAuthCredentials`, `bodyPatterns`, `response.headers`, `response.jsonBody` / `response.body`, `transformers: ["response-template"]`) sehingga siap di-load langsung ke `WireMockServer`.
-
----
-
-## 3. Siklus Hidup Multi-Port WireMock
-
-1. **Startup Aplikasi:**
-   - Membaca seluruh `projects` dengan `enabled = true`.
-   - Untuk tiap project, membuat dan menyalakan `WireMockServer` pada `project.port` dengan konfigurasi:
-     - `disableRequestJournal()` (karena pencatatan log ditangani oleh `RequestLogService` agar tidak dobel di RAM).
-     - Mengaktifkan global/local `response-template` transformer.
-     - Mendaftarkan `ServeEventListener` yang meneruskan setiap request/response masuk ke `RequestLogService`.
-   - Memuat seluruh `mock_stubs` milik project tersebut dengan `enabled = true` ke instance `WireMockServer`.
-2. **Perubahan Runtime:**
-   - **Project di-enable/disable atau ubah port:** stop instance lama (jika ada) dan start ulang pada port baru jika `enabled = true`.
-   - **Stub ditambah/diubah/dihapus/toggle:** langsung sinkronisasi (`addStubMapping` / `editStubMapping` / `removeStubMapping`) ke `WireMockServer` yang sesuai tanpa mematikan port.
-   - **Validasi Port:** port `8080` direservasikan untuk management app; range valid `1024–65535`; pengecekan konflik DB + socket test (`ServerSocket` bind test) sebelum menyimpan.
+**Why store summary columns alongside `mapping_json`?**
+- Summary columns (`name`, `method`, `url_pattern`, `enabled`, `priority`) keep sidebar tree queries, search, and filtering fast without parsing JSON.
+- `mapping_json` holds the full WireMock mapping (`queryParameters`, `headers`, `basicAuthCredentials`, `bodyPatterns`, `response.headers`, `response.jsonBody` / `response.body`, response templating) so it can be loaded straight into `WireMockServer`.
 
 ---
 
-## 4. Arsitektur Request Logs (In-Memory Ring Buffer + Rolling File)
+## 3. Multi-Port WireMock Lifecycle
 
-Log request **tidak disimpan di database relasional** agar tidak membebani DB dengan operasi tulis pada trafik mock tinggi. Sebagai gantinya digunakan kombinasi 2 lapis:
+1. **On App Startup:**
+   - Loads all `projects` with `enabled = true`.
+   - Starts a `WireMockServer` on each project's `port` with:
+     - `disableRequestJournal()` (logging is handled by `RequestLogService` so traffic isn't stored twice in RAM).
+     - Global response templating enabled (plus custom Handlebars helpers).
+     - A `ServeEventListener` that forwards every incoming request/response to `RequestLogService`.
+   - Loads all enabled `mock_stubs` for each project into its `WireMockServer`.
+2. **Runtime Updates:**
+   - **Enabling/disabling a project or changing its port:** stops the old server instance (if running) and starts it on the new port if `enabled = true`.
+   - **Adding, editing, toggling, or deleting a stub:** syncs immediately (`addStubMapping` / `editStubMapping` / `removeStubMapping`) with the project's `WireMockServer` without restarting the port.
+   - **Port Validation:** `8080` and `9090` are reserved (`reserved-ports`); default allowed range is `1024–65535` (configurable via `WIREMOCK_MIN_PORT` / `WIREMOCK_MAX_PORT`); checked against the DB and a live `ServerSocket` bind test before saving.
 
-### 4.1 Lapis 1 — In-Memory Ring Buffer (untuk UI & Auto-Refresh)
-- Struktur di `RequestLogService`:
-  `ConcurrentHashMap<UUID, ConcurrentLinkedDeque<RequestLogEntry>>` (per `projectId`).
-- **Pembatasan RAM:**
-  - Maksimal **200–300 entry terbaru** per project (`addFirst`, lalu `pollLast` jika melebihi batas).
-  - `reqBody` dan `respBody` di cache RAM dipotong (*truncated*) maksimal **16 KB** per field dengan flag `truncated = true/false`.
-- **Operasi UI:**
-  - Filter `This Mock: <name>` (`matched && matchedStubId == stubId`), `All Requests`, `Matched Only`, dan `Unmatched Only` dieksekusi langsung di memori (instan untuk *auto-refresh 5 detik*).
-  - Tombol **Clear Logs** mengosongkan `Deque` milik project tersebut tanpa menghapus file arsip.
+---
 
-### 4.2 Lapis 2 — Rolling File `.jsonl` (Persistensi & Versioning)
-- Setiap `ServeEvent` juga ditulis secara asinkron ke file **JSON Lines (`.jsonl`)** per project di bawah folder `/data/logs/<project-id>/requests.jsonl` (folder `/data/` sudah masuk `.gitignore`).
-- **Versioning / Rotasi Otomatis** (via Logback `SizeAndTimeBasedRollingPolicy` atau rolling appender per project):
-  - Rotasi harian & batas ukuran file (mis. `10 MB` per file) → arsip terkompresi `requests.YYYY-MM-DD.0.jsonl.gz`.
-  - Kebijakan retensi (mis. simpan `14–30` hari).
-- **Startup Hydration:** saat aplikasi start, `RequestLogService` membaca `N` baris terakhir (mis. 200–300 baris) dari file `.jsonl` aktif tiap project ke dalam `Deque`, sehingga log terbaru tetap tampil setelah restart.
-- **Lazy-Load Detail Payload:** jika di UI user membuka `View Request & Response Details` pada log yang berstatus `truncated = true`, UI dapat meminta endpoint detail (`GET /api/projects/{projectId}/logs/{logId}`) untuk membaca entry utuhnya dari file `.jsonl`.
+## 4. Request Logs Architecture (In-Memory Ring Buffer + Rolling Files)
+
+Request logs are **not stored in the relational database**, keeping high mock traffic from slowing down DB writes. Instead, Mockalatte uses two layers:
+
+### 4.1 Layer 1 — In-Memory Ring Buffer (Fast UI & Auto-Refresh)
+- Stored in `RequestLogService` as `ConcurrentHashMap<UUID, ConcurrentLinkedDeque<RequestLogEntry>>` (keyed by `projectId`).
+- **Memory Limits:**
+  - Keeps up to **300 recent entries** per project by default (`addFirst`, trimming oldest with `pollLast`).
+  - `reqBody` and `respBody` previews in RAM are capped at **16 KB** per field with a `truncated = true/false` flag.
+- **UI Actions:**
+  - The global **Request Logs** page filters across `All Projects`, a specific project, a specific mock, and match status (`All Requests`, `Matched Only`, `Unmatched Only`) straight from memory — fast enough for the 5-second auto-refresh.
+  - **Clear Logs** clears the in-memory `Deque` for the selected project (or all accessible projects in `All Projects` mode) without deleting the log archive files.
+
+### 4.2 Layer 2 — Daily `.jsonl` Files (Persistence)
+- Every `ServeEvent` is also written to daily **JSON Lines (`.jsonl`)** files under `./data/logs/<project-id>/requests-YYYY-MM-DD.jsonl` (`data/` is git-ignored).
+- **Startup Hydration:** When the app starts and logs are first requested for a project, `RequestLogService` reads the latest entries from today's `.jsonl` file back into the in-memory `Deque`.
+- **Lazy-Loading Full Payloads:** When a user expands `View Request & Response Details` on a truncated log entry, the UI calls `GET /api/projects/{projectId}/logs/{logId}` to fetch the full untruncated payload from `.jsonl`.
 
 ---
 
 ## 5. Role-Based Access Control (RBAC)
 
-| Kemampuan | `ADMIN` | `DEVELOPER` |
+| Capability | `ADMIN` | `DEVELOPER` |
 |---|---|---|
-| Kelola Users & Project Access | Ya | Tidak |
-| Buat / Edit / Hapus Project & Port | Ya | Tidak |
-| Lihat daftar project | Semua project | Hanya project di `user_project_access` |
-| Kelola Mock Stubs (CRUD, Playground, Logs) | Semua project | Hanya project yang di-assign |
+| Manage Users & Project Access | Yes | No |
+| Create / Edit / Delete Projects & Ports | Yes | No |
+| View Projects | All projects | Assigned projects in `user_project_access` |
+| Manage Mock Stubs, Playground & Logs | All projects | Assigned projects only |
 
 ---
 
-## 6. Rancangan REST API (Management Backend `:8080`)
+## 6. REST API Overview (Management Backend `:9090`)
 
-Seluruh endpoint di bawah berjalan pada aplikasi manajemen (`:8080`) dengan autentikasi session/JWT dan pengecekan RBAC.
+All endpoints below run on the management port (`:9090`) using session-based authentication and RBAC checks.
 
 ### 6.1 Authentication
-| Method | Endpoint | Akses | Keterangan |
+| Method | Endpoint | Access | Notes |
 |---|---|---|---|
-| `POST` | `/api/auth/login` | Public | Login dengan `username` & `password`, mengembalikan profil user & token/session |
-| `POST` | `/api/auth/logout` | Authenticated | Logout / invalidasi session |
-| `GET` | `/api/auth/me` | Authenticated | Mengambil info user aktif (`id`, `username`, `role`, `projectIds`) |
+| `POST` | `/api/auth/login` | Public | Sign in with `username` & `password` |
+| `POST` | `/api/auth/logout` | Authenticated | Sign out and invalidate session |
+| `GET` | `/api/auth/me` | Authenticated | Get current user profile (`id`, `username`, `role`, `projectIds`) |
 
-### 6.2 Projects & Port Management
-| Method | Endpoint | Akses | Keterangan |
+### 6.2 Projects, Ports & Playground
+| Method | Endpoint | Access | Notes |
 |---|---|---|---|
-| `GET` | `/api/projects` | Authenticated | Daftar project yang dapat diakses user (beserta status runtime `running` & jumlah mock) |
-| `POST` | `/api/projects` | `ADMIN` | Buat project baru & start `WireMockServer` pada `port` jika `enabled = true` |
-| `PUT` | `/api/projects/{projectId}` | `ADMIN` | Update nama, port, deskripsi, atau toggle `enabled` (otomatis restart/stop server port) |
-| `DELETE` | `/api/projects/{projectId}` | `ADMIN` | Stop `WireMockServer` terkait lalu hapus project beserta seluruh `mock_stubs` |
-| `GET` | `/api/projects/check-port` | `ADMIN` | Cek ketersediaan port (`?port=9004&excludeProjectId=...`) terhadap DB, port `8080`, & OS socket |
+| `GET` | `/api/projects` | Authenticated | List accessible projects (with runtime `running` state & mock counts) |
+| `POST` | `/api/projects` | `ADMIN` | Create project and start `WireMockServer` if `enabled = true` |
+| `PUT` | `/api/projects/{projectId}` | `ADMIN` | Update name, port, description, or `enabled` (restarts/stops server port) |
+| `DELETE` | `/api/projects/{projectId}` | `ADMIN` | Stop `WireMockServer` and delete project + its `mock_stubs` |
+| `GET` | `/api/projects/check-port` | `ADMIN` | Check port availability (`?port=9004&excludeProjectId=...`) against DB, `reserved-ports`, and OS socket |
+| `POST` | `/api/projects/{projectId}/playground` | Assigned / `ADMIN` | Proxy a test request from the API Playground to the project's `WireMockServer` and return matched stub info |
 
 ### 6.3 Mock Stubs
-*(Untuk `DEVELOPER`, backend memverifikasi `projectId` terdaftar di `user_project_access`.)*
+*(For `DEVELOPER`, the backend checks that `projectId` is assigned in `user_project_access`.)*
 
-| Method | Endpoint | Akses | Keterangan |
+| Method | Endpoint | Access | Notes |
 |---|---|---|---|
-| `GET` | `/api/projects/{projectId}/stubs` | Assigned / `ADMIN` | Daftar stub milik project |
-| `POST` | `/api/projects/{projectId}/stubs` | Assigned / `ADMIN` | Buat stub baru di DB & daftarkan ke `WireMockServer` jika `enabled = true` |
-| `PUT` | `/api/projects/{projectId}/stubs/{stubId}` | Assigned / `ADMIN` | Update stub di DB & sinkronkan ke `WireMockServer` |
-| `DELETE` | `/api/projects/{projectId}/stubs/{stubId}` | Assigned / `ADMIN` | Hapus stub dari `WireMockServer` & DB |
-| `PATCH` | `/api/projects/{projectId}/stubs/{stubId}/toggle` | Assigned / `ADMIN` | Enable/disable stub dengan cepat tanpa mengubah payload mapping |
+| `GET` | `/api/projects/{projectId}/stubs` | Assigned / `ADMIN` | List stubs for a project |
+| `POST` | `/api/projects/{projectId}/stubs` | Assigned / `ADMIN` | Save new stub to DB and register in `WireMockServer` if enabled |
+| `PUT` | `/api/projects/{projectId}/stubs/{stubId}` | Assigned / `ADMIN` | Update stub in DB and sync with `WireMockServer` |
+| `DELETE` | `/api/projects/{projectId}/stubs/{stubId}` | Assigned / `ADMIN` | Remove stub from `WireMockServer` and DB |
+| `PATCH` | `/api/projects/{projectId}/stubs/{stubId}/toggle` | Assigned / `ADMIN` | Quickly enable/disable a stub without resending the full mapping |
 
 ### 6.4 Request Logs
-| Method | Endpoint | Akses | Keterangan |
+| Method | Endpoint | Access | Notes |
 |---|---|---|---|
-| `GET` | `/api/projects/{projectId}/logs` | Assigned / `ADMIN` | Ambil daftar log dari cache RAM (`?filter=all\|matched\|unmatched\|mock&stubId=...`) |
-| `GET` | `/api/projects/{projectId}/logs/{logId}` | Assigned / `ADMIN` | Lazy-load detail log lengkap dari file `.jsonl` (saat `truncated = true`) |
-| `DELETE` | `/api/projects/{projectId}/logs` | Assigned / `ADMIN` | Bersihkan cache log di RAM untuk project terkait (arsip file `.jsonl` tetap aman) |
+| `GET` | `/api/logs` | Authenticated | Fetch merged logs from RAM across accessible projects (supports `?projectId=...&filter=...&stubId=...`) |
+| `DELETE` | `/api/logs` | Authenticated | Clear RAM log cache for all accessible projects (or `?projectId=...`) |
+| `GET` | `/api/projects/{projectId}/logs` | Assigned / `ADMIN` | Fetch project logs from RAM (`?filter=all\|matched\|unmatched\|mock&stubId=...`) |
+| `GET` | `/api/projects/{projectId}/logs/{logId}` | Assigned / `ADMIN` | Lazy-load full log payload from `.jsonl` (when truncated) |
+| `DELETE` | `/api/projects/{projectId}/logs` | Assigned / `ADMIN` | Clear RAM log cache for the project (keeps `.jsonl` files) |
 
 ### 6.5 Users & Project Access
-| Method | Endpoint | Akses | Keterangan |
+| Method | Endpoint | Access | Notes |
 |---|---|---|---|
-| `GET` | `/api/users` | `ADMIN` | Daftar user beserta `projectIds` yang di-assign |
-| `POST` | `/api/users` | `ADMIN` | Buat user baru (`ADMIN` / `DEVELOPER`) & assignment project |
-| `PUT` | `/api/users/{userId}` | `ADMIN` | Update user, password (opsional), role, status `enabled`, & `projectIds` |
-| `DELETE` | `/api/users/{userId}` | `ADMIN` | Hapus user (dilindungi untuk akun `admin` & diri sendiri) |
-
+| `GET` | `/api/users` | `ADMIN` | List users and their assigned `projectIds` |
+| `POST` | `/api/users` | `ADMIN` | Create user (`ADMIN` / `DEVELOPER`) and assign projects |
+| `PUT` | `/api/users/{userId}` | `ADMIN` | Update user, optional password, role, `enabled`, and `projectIds` |
+| `DELETE` | `/api/users/{userId}` | `ADMIN` | Delete user (built-in `admin` and self-deletion are protected) |
