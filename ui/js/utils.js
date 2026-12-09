@@ -7,14 +7,6 @@ export function escapeHtml(str) {
         .replace(/"/g, '&quot;');
 }
 
-export function generateUuid() {
-    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
-        const r = Math.random() * 16 | 0;
-        return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
-    });
-}
-
 export function showToast(msg, isError = false) {
     const toastEl = document.getElementById('appToast');
     const toastBody = document.getElementById('toastBody');
