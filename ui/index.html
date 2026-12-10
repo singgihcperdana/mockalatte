@@ -16,13 +16,13 @@
             </a>
 
             <div class="d-flex align-items-center gap-2 ms-auto flex-wrap">
-                <button type="button" id="wsOpenLogsBtn" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" style="height: 32px;" title="Request Logs">
+                <button type="button" id="wsOpenLogsBtn" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1 hidden" style="height: 32px;" title="Request Logs">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
                     </svg>
                     <span>Request Logs</span>
                 </button>
-                <button type="button" id="navUsersBtn" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" style="height: 32px;" title="Users &amp; Project Access" aria-label="Users &amp; Project Access">
+                <button type="button" id="navUsersBtn" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1 hidden" style="height: 32px;" title="Users &amp; Project Access" aria-label="Users &amp; Project Access">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
                         <circle cx="9" cy="7" r="4"/>
@@ -47,7 +47,7 @@
                 <div class="sidebar-header d-flex flex-column gap-2">
                     <div class="d-flex align-items-center justify-content-between gap-2">
                         <span class="sidebar-title">Projects</span>
-                        <button type="button" id="openNewProjectBtn" class="btn btn-primary btn-sm py-1 px-2" style="font-size: 12px;">
+                        <button type="button" id="openNewProjectBtn" class="btn btn-primary btn-sm py-1 px-2 hidden" style="font-size: 12px;">
                             + New Project
                         </button>
                     </div>
@@ -86,7 +86,7 @@
                     </div>
                 </div>
 
-                <div id="activeProjectWorkspace" class="d-flex flex-column flex-grow-1 min-vh-0" style="min-height:0;">
+                <div id="activeProjectWorkspace" class="d-flex flex-column flex-grow-1 min-vh-0 hidden" style="min-height:0;">
                     <!-- WORKSPACE HEADER -->
                     <div class="workspace-header d-flex align-items-center justify-content-between flex-wrap gap-2">
                         <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -529,7 +529,7 @@
     </div>
 
     <!-- PLAYGROUND FLOATING EDGE HANDLE -->
-    <div id="playgroundEdgeDock" class="playground-edge-dock">
+    <div id="playgroundEdgeDock" class="playground-edge-dock hidden">
         <button type="button" id="openPlaygroundDrawerBtn" class="playground-edge-handle" data-bs-toggle="offcanvas" data-bs-target="#playgroundDrawer" aria-controls="playgroundDrawer" title="Open API Playground">
             <svg width="11" height="11" viewBox="0 0 16 16" fill="#6EE7B7" aria-hidden="true"><path d="M4 3.2v9.6a.6.6 0 0 0 .92.51l7.6-4.8a.6.6 0 0 0 0-1.02L4.92 2.69A.6.6 0 0 0 4 3.2z"/></svg>
             <span>Playground</span>
