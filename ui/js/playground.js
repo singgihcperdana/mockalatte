@@ -423,31 +423,8 @@ export async function executePlaygroundTest() {
             ? `Matched Mock: ${resp.matchedName || 'Matched'}`
             : 'No active mock matched this request';
 
-        const matchedPanelHtml = matched
-            ? `
-                <div class="border rounded p-2 px-3 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2" style="background: #FBF7F3; border-color: var(--border) !important;">
-                    <div class="d-flex align-items-center flex-wrap gap-3 small">
-                        <div>
-                            <span class="text-secondary">Matched Mock:</span>
-                            <strong class="ms-1" style="color: var(--brand-primary);">${escapeHtml(resp.matchedName || 'Unnamed Mock')}</strong>
-                        </div>
-                        ${resp.matchedStubId ? `
-                        <div>
-                            <span class="text-secondary">Mock ID:</span>
-                            <code class="ms-1">${escapeHtml(resp.matchedStubId)}</code>
-                        </div>` : ''}
-                    </div>
-                    ${resp.matchedStubId ? `
-                    <button type="button" class="btn btn-soft btn-sm py-0 px-2 open-matched-stub-btn" data-stub-id="${escapeHtml(resp.matchedStubId)}" style="font-size: 11.5px;">
-                        Open in Editor
-                    </button>` : ''}
-                </div>
-            `
-            : '';
-
         const responseDetailsHtml = matched
             ? `
-                ${matchedPanelHtml}
                 <div class="row g-3">
                     <div class="col-md-5">
                         <div class="log-detail-label">Response Headers</div>
@@ -613,23 +590,6 @@ export function bindPlaygroundEvents({ renderAll }) {
     });
 
     document.getElementById('playgroundResultBox').addEventListener('click', (e) => {
-        const openStubBtn = e.target.closest('.open-matched-stub-btn');
-        if (openStubBtn) {
-            const stubId = openStubBtn.dataset.stubId;
-            const stub = db.stubs.find(s => s.id === stubId);
-            if (stub) {
-                bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('playgroundDrawer')).hide();
-                state.activeView = 'projects';
-                state.activeProjectId = stub.projectId;
-                state.editingStubId = stub.id;
-                state.contextLevel = 'mock';
-                state.activeWsTab = 'editor';
-                renderAll();
-            } else {
-                showToast('Matched mock not found in current project list', true);
-            }
-            return;
-        }
         const copyBtn = e.target.closest('.code-copy-btn');
         if (!copyBtn) return;
         const codeEl = copyBtn.parentElement.querySelector('.code-viewer');

@@ -51,6 +51,15 @@ export function renderTopbar() {
         wsOpenLogsBtn.classList.toggle('hidden', !hasProjects);
         wsOpenLogsBtn.classList.toggle('btn-primary', isLogsView);
         wsOpenLogsBtn.classList.toggle('btn-outline-secondary', !isLogsView);
+
+        const logsParams = new URLSearchParams({ view: 'logs' });
+        if (state.activeProjectId) {
+            logsParams.set('projectId', state.activeProjectId);
+            if (state.contextLevel === 'mock' && state.editingStubId) {
+                logsParams.set('stubId', state.editingStubId);
+            }
+        }
+        wsOpenLogsBtn.setAttribute('href', `./?${logsParams.toString()}`);
     }
 
     const pgDock = document.getElementById('playgroundEdgeDock');
@@ -64,6 +73,10 @@ export function renderTopbar() {
     document.getElementById('workspaceView').classList.toggle('hidden', state.activeView !== 'projects');
     document.getElementById('logsView').classList.toggle('hidden', !isLogsView);
     document.getElementById('usersView').classList.toggle('hidden', !isUsersView);
+
+    if (!isLogsView && new URLSearchParams(window.location.search).get('view') === 'logs') {
+        window.history.replaceState(null, '', './');
+    }
 }
 
 export function renderAll() {
@@ -96,7 +109,11 @@ function bindTopbarAndModalEvents() {
         renderAll();
     });
 
-    document.getElementById('wsOpenLogsBtn').addEventListener('click', async () => {
+    document.getElementById('wsOpenLogsBtn').addEventListener('click', async (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+            return;
+        }
+        e.preventDefault();
         if (state.activeView === 'logs') {
             state.activeView = 'projects';
             renderAll();
@@ -202,7 +219,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     try {
         await loadInitialData();
-        renderAll();
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('view') === 'logs') {
+            const projectIdParam = urlParams.get('projectId');
+            const stubIdParam = urlParams.get('stubId') || '';
+            await openGlobalLogsView({ renderAll }, projectIdParam, stubIdParam);
+        } else {
+            renderAll();
+        }
     } catch (err) {
         if (err && err.message !== 'Session expired') {
             showToast(err.message || 'Failed to load data from server', true);
