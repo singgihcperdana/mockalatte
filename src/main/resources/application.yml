@@ -22,8 +22,8 @@ spring:
 
 mockalatte:
   wiremock:
-    min-port: ${WIREMOCK_MIN_PORT:1024}
-    max-port: ${WIREMOCK_MAX_PORT:65535}
+    min-port: ${WIREMOCK_MIN_PORT:9000}
+    max-port: ${WIREMOCK_MAX_PORT:9009}
     reserved-ports:
       - 8080
       - 9090

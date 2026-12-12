@@ -4,6 +4,7 @@ import com.mockalatte.config.MockalatteProperties;
 import com.mockalatte.dto.request.CreateProjectRequest;
 import com.mockalatte.dto.request.UpdateProjectRequest;
 import com.mockalatte.dto.response.PortCheckResponse;
+import com.mockalatte.dto.response.PortRangeResponse;
 import com.mockalatte.dto.response.ProjectResponse;
 import com.mockalatte.entity.Project;
 import com.mockalatte.entity.User;
@@ -71,11 +72,19 @@ public class ProjectService {
         return project;
     }
 
+    public PortRangeResponse getPortRange() {
+        MockalatteProperties.WireMockProps wmProps = properties.wiremock();
+        int minPort = wmProps != null ? wmProps.minPort() : 9000;
+        int maxPort = wmProps != null ? wmProps.maxPort() : 9009;
+        return new PortRangeResponse(minPort, maxPort);
+    }
+
     @Transactional(readOnly = true)
     public PortCheckResponse checkPort(Integer port, UUID excludeProjectId) {
         MockalatteProperties.WireMockProps wmProps = properties.wiremock();
-        int minPort = wmProps != null ? wmProps.minPort() : 1024;
-        int maxPort = wmProps != null ? wmProps.maxPort() : 65535;
+        PortRangeResponse range = getPortRange();
+        int minPort = range.minPort();
+        int maxPort = range.maxPort();
         List<Integer> reserved = wmProps != null && wmProps.reservedPorts() != null
                 ? wmProps.reservedPorts()
                 : List.of(8080);

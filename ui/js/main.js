@@ -29,6 +29,20 @@ import {
 import { renderUsersView, bindUsersEvents } from './users.js';
 
 export function renderTopbar() {
+    const { minPort, maxPort } = state.portRange;
+    ['detailProjectPortInput', 'newProjectPortInput'].forEach(id => {
+        const input = document.getElementById(id);
+        if (input) {
+            input.min = String(minPort);
+            input.max = String(maxPort);
+        }
+    });
+    const newPortInput = document.getElementById('newProjectPortInput');
+    if (newPortInput) {
+        const examplePort = (minPort <= 9004 && maxPort >= 9004) ? 9004 : minPort;
+        newPortInput.placeholder = `e.g. ${examplePort}`;
+    }
+
     const user = getCurrentUser();
     const chip = document.getElementById('currentUserChip');
     chip.innerHTML = `

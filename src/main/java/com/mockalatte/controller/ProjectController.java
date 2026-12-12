@@ -6,6 +6,7 @@ import com.mockalatte.dto.request.UpdateProjectRequest;
 import com.mockalatte.dto.response.ApiResponse;
 import com.mockalatte.dto.response.PlaygroundResponse;
 import com.mockalatte.dto.response.PortCheckResponse;
+import com.mockalatte.dto.response.PortRangeResponse;
 import com.mockalatte.dto.response.ProjectResponse;
 import com.mockalatte.service.PlaygroundService;
 import com.mockalatte.service.ProjectService;
@@ -44,6 +45,11 @@ public class ProjectController {
     @GetMapping("/{id}")
     public ApiResponse<ProjectResponse> getProject(@PathVariable UUID id, Authentication authentication) {
         return ApiResponse.ok(projectService.getProject(id, authentication.getName(), isAdmin(authentication)));
+    }
+
+    @GetMapping("/port-range")
+    public ApiResponse<PortRangeResponse> getPortRange() {
+        return ApiResponse.ok(projectService.getPortRange());
     }
 
     @GetMapping("/check-port")

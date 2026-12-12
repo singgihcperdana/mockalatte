@@ -102,6 +102,10 @@ export async function loadInitialData() {
     state.currentUsername = me.username;
 
     await loadProjectsAndStubs();
+    const range = await apiFetch('/projects/port-range').catch(() => null);
+    if (range && Number.isInteger(range.minPort) && Number.isInteger(range.maxPort)) {
+        state.portRange = { minPort: range.minPort, maxPort: range.maxPort };
+    }
 
     state.activeProjectId = null;
     state.editingStubId = null;
@@ -128,8 +132,9 @@ export async function loadInitialData() {
 }
 
 export async function checkPortAvailability(port, excludeProjectId = null) {
-    if (!port || port < 1024 || port > 65535) {
-        return { available: false, message: 'Enter a valid port number between 1024 – 65535.' };
+    const { minPort, maxPort } = state.portRange;
+    if (!port || port < minPort || port > maxPort) {
+        return { available: false, message: `Enter a valid port number between ${minPort} – ${maxPort}.` };
     }
     const params = new URLSearchParams({ port: String(port) });
     if (excludeProjectId) params.set('excludeProjectId', excludeProjectId);

@@ -39,7 +39,9 @@ Multi-port HTTP mock server manager with a clean, offline-ready web UI built on 
 
 ---
 
-## Quick Start (Windows / Linux)
+## Quick Start
+
+### 1. Run with JAR
 
 **Requirements:** Java 21+
 
@@ -48,6 +50,23 @@ Multi-port HTTP mock server manager with a clean, offline-ready web UI built on 
    - **Windows:** `start.bat` (or `java -jar mockalatte-0.1.0-SNAPSHOT.jar`)
    - **Linux / macOS:** `./start.sh` (or `java -jar mockalatte-0.1.0-SNAPSHOT.jar`)
 3. Open `http://localhost:9090`.
+
+### 2. Run with Docker
+
+**Requirements:** Docker
+
+1. Start the container:
+   ```bash
+   docker run -d \
+     --name mockalatte \
+     -p 9090:9090 \
+     -p 9000-9009:9000-9009 \
+     -v mockalatte_data:/app/data \
+     ghcr.io/singgihcperdana/mockalatte:latest
+   ```
+2. Open `http://localhost:9090`.
+
+> On Linux, you can alternatively use `--network host` instead of mapping a port range.
 
 ---
 
@@ -71,8 +90,8 @@ On first startup, if no users exist, Mockalatte seeds a default admin account:
 | `DB_URL` | `jdbc:h2:file:./data/db/mockalatte` | JDBC URL (defaults to `./data/db` for `h2`) |
 | `DB_USERNAME` | `sa` | Database username |
 | `DB_PASSWORD` | *(empty)* | Database password |
-| `WIREMOCK_MIN_PORT` | `1024` | Minimum allowed project mock port |
-| `WIREMOCK_MAX_PORT` | `65535` | Maximum allowed project mock port |
+| `WIREMOCK_MIN_PORT` | `9000` | Minimum allowed project mock port |
+| `WIREMOCK_MAX_PORT` | `9009` | Maximum allowed project mock port |
 | `MOCKALATTE_LOGS_DIR` | `./data/logs` | Directory for daily JSONL request logs |
 
 ### Example: Run with PostgreSQL
