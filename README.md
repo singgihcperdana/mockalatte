@@ -24,8 +24,6 @@ Multi-port HTTP mock server manager with a clean, offline-ready web UI built on 
 - **Role-Based Access Control:** `ADMIN` (manage users, project access, and projects) and `DEVELOPER` (manage mocks and view logs for assigned projects).
 - **100% Offline UI:** Zero external CDN dependencies.
 
----
-
 ## Preview
 
 ### Mock Editor
@@ -36,8 +34,6 @@ Multi-port HTTP mock server manager with a clean, offline-ready web UI built on 
 
 ### Global Request Logs
 ![Global Request Logs](./.github/assets/screenshot-logs.png)
-
----
 
 ## Quick Start
 
@@ -68,8 +64,6 @@ Multi-port HTTP mock server manager with a clean, offline-ready web UI built on 
 
 > On Linux, you can alternatively use `--network host` instead of mapping a port range.
 
----
-
 ## Default Login
 
 On first startup, if no users exist, Mockalatte seeds a default admin account:
@@ -78,8 +72,6 @@ On first startup, if no users exist, Mockalatte seeds a default admin account:
 - **Password:** `admin`
 
 > Please change the default admin password immediately via **Users & Access** after signing in.
-
----
 
 ## Configuration (Environment Variables)
 
@@ -103,8 +95,6 @@ DB_USERNAME=postgres \
 DB_PASSWORD=secret \
 java -jar mockalatte-0.1.0-SNAPSHOT.jar
 ```
-
----
 
 ## Development Mode
 
