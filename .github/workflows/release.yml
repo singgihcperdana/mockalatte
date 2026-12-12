@@ -18,6 +18,7 @@ on:
 permissions:
   contents: write
   packages: write
+  pull-requests: write
 
 jobs:
   release:
@@ -151,17 +152,29 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
-      - name: Bump pom.xml to next patch SNAPSHOT
+      - name: Create version bump Pull Request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           RELEASE_VERSION="${{ needs.release.outputs.version }}"
           BASE_VERSION="${RELEASE_VERSION%%-*}"
           IFS='.' read -r MAJOR MINOR PATCH <<< "${BASE_VERSION}"
           NEXT_VERSION="${MAJOR}.${MINOR}.$((PATCH + 1))-SNAPSHOT"
+          BUMP_BRANCH="chore/bump-${NEXT_VERSION}"
 
           mvn -B versions:set -DnewVersion="${NEXT_VERSION}" -DgenerateBackupPoms=false
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "${BUMP_BRANCH}"
           git add pom.xml
-          git commit -m "chore: bump version to ${NEXT_VERSION} [skip ci]"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          git commit -m "chore: bump version to ${NEXT_VERSION}"
+          git push -f origin "${BUMP_BRANCH}"
+
+          if ! gh pr list --head "${BUMP_BRANCH}" --base "${GITHUB_REF_NAME}" --state open --json number -q '.[0].number' | grep -q .; then
+            gh pr create \
+              --base "${GITHUB_REF_NAME}" \
+              --head "${BUMP_BRANCH}" \
+              --title "chore: bump version to ${NEXT_VERSION}" \
+              --body "Automated version bump to \`${NEXT_VERSION}\` after releasing \`${{ needs.release.outputs.tag }}\`."
+          fi
