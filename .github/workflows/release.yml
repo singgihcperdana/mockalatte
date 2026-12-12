@@ -13,7 +13,7 @@ on:
           - prod
   push:
     tags:
-      - 'v*'
+      - '[0-9]*'
 
 permissions:
   contents: write
@@ -57,13 +57,13 @@ jobs:
 
             if [ "${{ inputs.release_type }}" = "snapshot" ]; then
               VERSION="${BASE_POM_VERSION}-SNAPSHOT"
-              TAG="v${VERSION}"
+              TAG="${VERSION}"
               IS_PROD="false"
               git tag -f "${TAG}"
               git push -f origin "refs/tags/${TAG}"
             else
               VERSION="${BASE_POM_VERSION}"
-              TAG="v${VERSION}"
+              TAG="${VERSION}"
               IS_PROD="true"
               if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
                 echo "::error::Tag ${TAG} already exists. Bump pom.xml version before releasing."
@@ -85,12 +85,32 @@ jobs:
           mvn -B versions:set -DnewVersion="${{ steps.meta.outputs.version }}" -DgenerateBackupPoms=false
           mvn -B package
 
+      - name: Generate prod release notes
+        if: steps.meta.outputs.is_prod == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PREV_PROD_TAG="$(git tag --sort=-v:refname | grep -v -- '-' | grep -Fxv "${{ steps.meta.outputs.tag }}" | head -n 1 || true)"
+          if [ -n "${PREV_PROD_TAG}" ]; then
+            gh api "repos/${{ github.repository }}/releases/generate-notes" \
+              -f tag_name="${{ steps.meta.outputs.tag }}" \
+              -f target_commitish="${{ github.sha }}" \
+              -f previous_tag_name="${PREV_PROD_TAG}" \
+              -q '.body' > release_notes.md
+          else
+            gh api "repos/${{ github.repository }}/releases/generate-notes" \
+              -f tag_name="${{ steps.meta.outputs.tag }}" \
+              -f target_commitish="${{ github.sha }}" \
+              -q '.body' > release_notes.md
+          fi
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
-          prerelease: ${{ startsWith(steps.meta.outputs.tag, 'v0.') || contains(steps.meta.outputs.tag, '-') }}
-          generate_release_notes: true
+          prerelease: ${{ contains(steps.meta.outputs.tag, '-') }}
+          body_path: ${{ steps.meta.outputs.is_prod == 'true' && 'release_notes.md' || '' }}
+          generate_release_notes: ${{ steps.meta.outputs.is_prod != 'true' }}
           files: |
             target/mockalatte-*.jar
             start.sh
@@ -178,3 +198,5 @@ jobs:
               --title "chore: bump version to ${NEXT_VERSION}" \
               --body "Automated version bump to \`${NEXT_VERSION}\` after releasing \`${{ needs.release.outputs.tag }}\`."
           fi
+
+          gh pr merge --auto --squash --delete-branch "${BUMP_BRANCH}" || gh pr merge --squash --delete-branch "${BUMP_BRANCH}"
