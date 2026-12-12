@@ -178,3 +178,5 @@ jobs:
               --title "chore: bump version to ${NEXT_VERSION}" \
               --body "Automated version bump to \`${NEXT_VERSION}\` after releasing \`${{ needs.release.outputs.tag }}\`."
           fi
+
+          gh pr merge --auto --squash --delete-branch "${BUMP_BRANCH}" || gh pr merge --squash --delete-branch "${BUMP_BRANCH}"
