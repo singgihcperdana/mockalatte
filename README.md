@@ -75,7 +75,7 @@ Multi-port HTTP mock server manager with a clean, offline-ready web UI built on 
 On first startup, if no users exist, Mockalatte seeds a default admin account:
 
 - **Username:** `admin`
-- **Password:** `admin123`
+- **Password:** `admin`
 
 > Please change the default admin password immediately via **Users & Access** after signing in.
 
