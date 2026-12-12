@@ -13,7 +13,7 @@ on:
           - prod
   push:
     tags:
-      - 'v*'
+      - '[0-9]*'
 
 permissions:
   contents: write
@@ -57,13 +57,13 @@ jobs:
 
             if [ "${{ inputs.release_type }}" = "snapshot" ]; then
               VERSION="${BASE_POM_VERSION}-SNAPSHOT"
-              TAG="v${VERSION}"
+              TAG="${VERSION}"
               IS_PROD="false"
               git tag -f "${TAG}"
               git push -f origin "refs/tags/${TAG}"
             else
               VERSION="${BASE_POM_VERSION}"
-              TAG="v${VERSION}"
+              TAG="${VERSION}"
               IS_PROD="true"
               if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
                 echo "::error::Tag ${TAG} already exists. Bump pom.xml version before releasing."
@@ -89,7 +89,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
-          prerelease: ${{ startsWith(steps.meta.outputs.tag, 'v0.') || contains(steps.meta.outputs.tag, '-') }}
+          prerelease: ${{ contains(steps.meta.outputs.tag, '-') }}
           generate_release_notes: true
           files: |
             target/mockalatte-*.jar
