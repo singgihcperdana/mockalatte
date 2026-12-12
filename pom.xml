@@ -13,7 +13,7 @@
 
     <groupId>com.mockalatte</groupId>
     <artifactId>mockalatte</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.1-SNAPSHOT</version>
     <name>Mockalatte</name>
     <description>Multi-port WireMock management UI &amp; backend</description>
 
