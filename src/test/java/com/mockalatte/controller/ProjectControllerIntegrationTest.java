@@ -71,14 +71,14 @@ class ProjectControllerIntegrationTest {
 
         productProject = new Project();
         productProject.setName("product");
-        productProject.setPort(19001);
+        productProject.setPort(9001);
         productProject.setDescription("Product mock");
         productProject.setEnabled(true);
         productProject = projectRepository.save(productProject);
 
         financeProject = new Project();
         financeProject.setName("finance");
-        financeProject.setPort(19002);
+        financeProject.setPort(9002);
         financeProject.setDescription("Finance mock");
         financeProject.setEnabled(true);
         financeProject = projectRepository.save(financeProject);
@@ -121,27 +121,27 @@ class ProjectControllerIntegrationTest {
     @Test
     void checkPort_validatesReservedDbCollisionAndAvailability() throws Exception {
         mockMvc.perform(get("/api/projects/check-port")
-                        .param("port", "8080")
+                        .param("port", "9090")
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(200))
                 .andExpect(jsonPath("$.data.available").value(false));
 
         mockMvc.perform(get("/api/projects/check-port")
-                        .param("port", "19001")
+                        .param("port", "9001")
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.available").value(false));
 
         mockMvc.perform(get("/api/projects/check-port")
-                        .param("port", "19001")
+                        .param("port", "9001")
                         .param("excludeProjectId", productProject.getId().toString())
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.available").value(true));
 
         mockMvc.perform(get("/api/projects/check-port")
-                        .param("port", "19055")
+                        .param("port", "9003")
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.available").value(true));
@@ -149,7 +149,7 @@ class ProjectControllerIntegrationTest {
 
     @Test
     void createUpdateDeleteProject_adminOnlyAndPersisted() throws Exception {
-        CreateProjectRequest createReq = new CreateProjectRequest("payment", 19004, "Payment mock", true);
+        CreateProjectRequest createReq = new CreateProjectRequest("payment", 9004, "Payment mock", true);
 
         mockMvc.perform(post("/api/projects")
                         .with(user("singgih").roles("DEVELOPER"))
@@ -165,11 +165,11 @@ class ProjectControllerIntegrationTest {
                 .andExpect(jsonPath("$.status").value(201))
                 .andExpect(jsonPath("$.error").doesNotExist())
                 .andExpect(jsonPath("$.data.name").value("payment"))
-                .andExpect(jsonPath("$.data.port").value(19004));
+                .andExpect(jsonPath("$.data.port").value(9004));
 
         Project created = projectRepository.findByNameIgnoreCase("payment").orElseThrow();
 
-        UpdateProjectRequest updateReq = new UpdateProjectRequest("payment-v2", 19005, "Updated", false);
+        UpdateProjectRequest updateReq = new UpdateProjectRequest("payment-v2", 9005, "Updated", false);
         mockMvc.perform(put("/api/projects/{id}", created.getId())
                         .with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -177,7 +177,7 @@ class ProjectControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(200))
                 .andExpect(jsonPath("$.data.name").value("payment-v2"))
-                .andExpect(jsonPath("$.data.port").value(19005))
+                .andExpect(jsonPath("$.data.port").value(9005))
                 .andExpect(jsonPath("$.data.enabled").value(false));
 
         mockMvc.perform(delete("/api/projects/{id}", created.getId())

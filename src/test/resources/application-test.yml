@@ -11,10 +11,10 @@ spring:
 
 mockalatte:
   wiremock:
-    min-port: 1024
-    max-port: 65535
+    min-port: 9000
+    max-port: 9009
     reserved-ports:
-      - 8080
+      - 9090
   logs:
     dir: ./target/test-logs
     max-cache-per-project: 100

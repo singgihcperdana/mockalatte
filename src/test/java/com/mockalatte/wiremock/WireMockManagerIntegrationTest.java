@@ -47,13 +47,13 @@ class WireMockManagerIntegrationTest {
 
         projectA = new Project();
         projectA.setName("service-a");
-        projectA.setPort(19101);
+        projectA.setPort(9008);
         projectA.setEnabled(true);
         projectA = projectRepository.save(projectA);
 
         projectB = new Project();
         projectB.setName("service-b");
-        projectB.setPort(19102);
+        projectB.setPort(9009);
         projectB.setEnabled(true);
         projectB = projectRepository.save(projectB);
     }
@@ -115,20 +115,20 @@ class WireMockManagerIntegrationTest {
         HttpClient client = HttpClient.newHttpClient();
 
         HttpResponse<String> respA = client.send(
-                HttpRequest.newBuilder(URI.create("http://localhost:19101/api/a")).GET().build(),
+                HttpRequest.newBuilder(URI.create("http://localhost:9008/api/a")).GET().build(),
                 HttpResponse.BodyHandlers.ofString()
         );
         assertThat(respA.statusCode()).isEqualTo(200);
         assertThat(respA.body()).contains("\"A\"");
 
         HttpResponse<String> unmatchedA = client.send(
-                HttpRequest.newBuilder(URI.create("http://localhost:19101/api/unknown")).GET().build(),
+                HttpRequest.newBuilder(URI.create("http://localhost:9008/api/unknown")).GET().build(),
                 HttpResponse.BodyHandlers.ofString()
         );
         assertThat(unmatchedA.statusCode()).isEqualTo(404);
 
         HttpResponse<String> respB = client.send(
-                HttpRequest.newBuilder(URI.create("http://localhost:19102/api/b")).GET().build(),
+                HttpRequest.newBuilder(URI.create("http://localhost:9009/api/b")).GET().build(),
                 HttpResponse.BodyHandlers.ofString()
         );
         assertThat(respB.statusCode()).isEqualTo(200);

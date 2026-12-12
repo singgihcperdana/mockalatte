@@ -89,11 +89,11 @@ class MockStubAndLogControllerIntegrationTest {
         projectRepository.deleteAllInBatch();
 
         projectId = projectService.createProject(
-                new CreateProjectRequest("orders", 19201, "Orders mock", true)
+                new CreateProjectRequest("orders", 9006, "Orders mock", true)
         ).id();
 
         otherProjectId = projectService.createProject(
-                new CreateProjectRequest("billing", 19202, "Billing mock", false)
+                new CreateProjectRequest("billing", 9007, "Billing mock", false)
         ).id();
 
         User dev = new User();
@@ -146,10 +146,10 @@ class MockStubAndLogControllerIntegrationTest {
                         .with(user("singgih").roles("DEVELOPER")))
                 .andExpect(status().isForbidden());
 
-        // Hit live WireMock server on port 19201
+        // Hit live WireMock server on port 9006
         HttpClient client = HttpClient.newHttpClient();
         HttpResponse<String> liveResp = client.send(
-                HttpRequest.newBuilder(URI.create("http://localhost:19201/api/orders/1")).GET().build(),
+                HttpRequest.newBuilder(URI.create("http://localhost:9006/api/orders/1")).GET().build(),
                 HttpResponse.BodyHandlers.ofString()
         );
         assertThat(liveResp.statusCode()).isEqualTo(200);
@@ -162,7 +162,7 @@ class MockStubAndLogControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.enabled").value(false));
 
         HttpResponse<String> disabledResp = client.send(
-                HttpRequest.newBuilder(URI.create("http://localhost:19201/api/orders/1")).GET().build(),
+                HttpRequest.newBuilder(URI.create("http://localhost:9006/api/orders/1")).GET().build(),
                 HttpResponse.BodyHandlers.ofString()
         );
         assertThat(disabledResp.statusCode()).isEqualTo(404);

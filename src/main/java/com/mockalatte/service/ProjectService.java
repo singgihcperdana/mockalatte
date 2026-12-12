@@ -87,7 +87,7 @@ public class ProjectService {
         int maxPort = range.maxPort();
         List<Integer> reserved = wmProps != null && wmProps.reservedPorts() != null
                 ? wmProps.reservedPorts()
-                : List.of(8080);
+                : List.of(9090);
 
         if (port == null || port < minPort || port > maxPort) {
             return new PortCheckResponse(false, "Port must be between " + minPort + " and " + maxPort + ".");

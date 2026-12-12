@@ -275,7 +275,7 @@ export function syncPlaygroundDefaults(resetResult = true, explicitPresetId = un
     const presetSelect = document.getElementById('playgroundPresetSelect');
     if (!baseEl || !methodEl || !urlEl) return;
 
-    baseEl.textContent = getProjectHostUrl(proj ? proj.port : 8080);
+    baseEl.textContent = getProjectHostUrl(proj ? proj.port : 9001);
 
     if (explicitPresetId !== undefined && presetSelect) {
         presetSelect.value = explicitPresetId;

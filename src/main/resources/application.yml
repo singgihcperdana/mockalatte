@@ -25,7 +25,6 @@ mockalatte:
     min-port: ${WIREMOCK_MIN_PORT:9000}
     max-port: ${WIREMOCK_MAX_PORT:9009}
     reserved-ports:
-      - 8080
       - 9090
   logs:
     dir: ${MOCKALATTE_LOGS_DIR:./data/logs}
