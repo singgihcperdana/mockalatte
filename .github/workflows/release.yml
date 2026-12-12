@@ -1,6 +1,16 @@
 name: Release
 
 on:
+  workflow_dispatch:
+    inputs:
+      release_type:
+        description: 'Release type'
+        required: true
+        default: 'snapshot'
+        type: choice
+        options:
+          - snapshot
+          - prod
   push:
     tags:
       - 'v*'
@@ -12,8 +22,15 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      major_minor: ${{ steps.meta.outputs.major_minor }}
+      tag: ${{ steps.meta.outputs.tag }}
+      is_prod: ${{ steps.meta.outputs.is_prod }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -22,16 +39,56 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
-      - name: Set version from tag and build
+      - name: Resolve release version and tag
+        id: meta
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          mvn -B versions:set -DnewVersion="${VERSION}" -DgenerateBackupPoms=false
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${GITHUB_REF_NAME#v}"
+            if [[ "${VERSION}" == *-SNAPSHOT ]]; then
+              IS_PROD="false"
+            else
+              IS_PROD="true"
+            fi
+          else
+            POM_VERSION="$(mvn -q -DforceStdout help:evaluate -Dexpression=project.version)"
+            BASE_POM_VERSION="${POM_VERSION%-SNAPSHOT}"
+
+            if [ "${{ inputs.release_type }}" = "snapshot" ]; then
+              VERSION="${BASE_POM_VERSION}-SNAPSHOT"
+              TAG="v${VERSION}"
+              IS_PROD="false"
+              git tag -f "${TAG}"
+              git push -f origin "refs/tags/${TAG}"
+            else
+              VERSION="${BASE_POM_VERSION}"
+              TAG="v${VERSION}"
+              IS_PROD="true"
+              if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+                echo "::error::Tag ${TAG} already exists. Bump pom.xml version before releasing."
+                exit 1
+              fi
+            fi
+          fi
+
+          BASE_VERSION="${VERSION%%-*}"
+          IFS='.' read -r MAJOR MINOR _ <<< "${BASE_VERSION}"
+
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "major_minor=${MAJOR}.${MINOR}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "is_prod=${IS_PROD}" >> "$GITHUB_OUTPUT"
+
+      - name: Set version and build
+        run: |
+          mvn -B versions:set -DnewVersion="${{ steps.meta.outputs.version }}" -DgenerateBackupPoms=false
           mvn -B package
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          prerelease: ${{ startsWith(github.ref_name, 'v0.') || contains(github.ref_name, '-') }}
+          tag_name: ${{ steps.meta.outputs.tag }}
+          prerelease: ${{ startsWith(steps.meta.outputs.tag, 'v0.') || contains(steps.meta.outputs.tag, '-') }}
           generate_release_notes: true
           files: |
             target/mockalatte-*.jar
@@ -63,9 +120,9 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
+            type=raw,value=${{ needs.release.outputs.version }}
+            type=raw,value=${{ needs.release.outputs.major_minor }},enable=${{ needs.release.outputs.is_prod == 'true' }}
+            type=raw,value=latest,enable=${{ needs.release.outputs.is_prod == 'true' && !contains(needs.release.outputs.version, '-') }}
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v6
@@ -77,3 +134,34 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  bump-version:
+    needs: [release, docker]
+    if: github.event_name == 'workflow_dispatch' && inputs.release_type == 'prod'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Bump pom.xml to next patch SNAPSHOT
+        run: |
+          RELEASE_VERSION="${{ needs.release.outputs.version }}"
+          BASE_VERSION="${RELEASE_VERSION%%-*}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "${BASE_VERSION}"
+          NEXT_VERSION="${MAJOR}.${MINOR}.$((PATCH + 1))-SNAPSHOT"
+
+          mvn -B versions:set -DnewVersion="${NEXT_VERSION}" -DgenerateBackupPoms=false
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pom.xml
+          git commit -m "chore: bump version to ${NEXT_VERSION} [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
