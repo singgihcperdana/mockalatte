@@ -85,12 +85,32 @@ jobs:
           mvn -B versions:set -DnewVersion="${{ steps.meta.outputs.version }}" -DgenerateBackupPoms=false
           mvn -B package
 
+      - name: Generate prod release notes
+        if: steps.meta.outputs.is_prod == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PREV_PROD_TAG="$(git tag --sort=-v:refname | grep -v -- '-' | grep -Fxv "${{ steps.meta.outputs.tag }}" | head -n 1 || true)"
+          if [ -n "${PREV_PROD_TAG}" ]; then
+            gh api "repos/${{ github.repository }}/releases/generate-notes" \
+              -f tag_name="${{ steps.meta.outputs.tag }}" \
+              -f target_commitish="${{ github.sha }}" \
+              -f previous_tag_name="${PREV_PROD_TAG}" \
+              -q '.body' > release_notes.md
+          else
+            gh api "repos/${{ github.repository }}/releases/generate-notes" \
+              -f tag_name="${{ steps.meta.outputs.tag }}" \
+              -f target_commitish="${{ github.sha }}" \
+              -q '.body' > release_notes.md
+          fi
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           prerelease: ${{ contains(steps.meta.outputs.tag, '-') }}
-          generate_release_notes: true
+          body_path: ${{ steps.meta.outputs.is_prod == 'true' && 'release_notes.md' || '' }}
+          generate_release_notes: ${{ steps.meta.outputs.is_prod != 'true' }}
           files: |
             target/mockalatte-*.jar
             start.sh
