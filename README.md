@@ -86,7 +86,7 @@ On first startup, if no users exist, Mockalatte seeds a default admin account:
 | Variable | Default | Description |
 | --- | --- | --- |
 | `SERVER_PORT` | `9090` | Web UI & management API port |
-| `SPRING_PROFILES_ACTIVE` | `h2` | Database profile: `h2`, `postgres`, `mysql`, `sqlserver` |
+| `SPRING_PROFILES_ACTIVE` | `h2` | Database profile: `h2`, `postgres`, `mysql` |
 | `DB_URL` | `jdbc:h2:file:./data/db/mockalatte` | JDBC URL (defaults to `./data/db` for `h2`) |
 | `DB_USERNAME` | `sa` | Database username |
 | `DB_PASSWORD` | *(empty)* | Database password |
