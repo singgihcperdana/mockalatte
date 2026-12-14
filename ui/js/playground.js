@@ -465,6 +465,7 @@ export async function executePlaygroundTest() {
     } finally {
         sendBtn.disabled = false;
         sendBtn.textContent = 'Send Request';
+        resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 }
 

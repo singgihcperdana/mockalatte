@@ -297,7 +297,6 @@ export function bindSidebarEvents({ renderWorkspace }) {
                 if (breadcrumbLabel) breadcrumbLabel.textContent = 'New Mock';
                 nameInput.focus();
                 nameInput.select();
-                showToast('Mock duplicated into form — edit and click Save');
                 return;
             }
 
