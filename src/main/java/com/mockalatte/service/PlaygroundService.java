@@ -12,7 +12,10 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -142,6 +145,11 @@ public class PlaygroundService {
                     matchedName,
                     respHeaders,
                     response.body() == null ? "" : response.body()
+            );
+        } catch (HttpTimeoutException ex) {
+            throw new ResponseStatusException(
+                    HttpStatus.GATEWAY_TIMEOUT,
+                    "Playground request timed out after 15s. Use Copy cURL or an external client to test longer delays."
             );
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
