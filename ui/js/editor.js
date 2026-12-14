@@ -634,15 +634,12 @@ export function bindEditorEvents({ renderAll }) {
             .then(() => {
                 btn.textContent = 'Copied!';
                 btn.classList.add('copied');
-                showToast('Mapping JSON copied to clipboard');
                 setTimeout(() => {
                     btn.textContent = 'Copy';
                     btn.classList.remove('copied');
                 }, 1500);
             })
-            .catch(() => {
-                showToast('Unable to copy Mapping JSON', true);
-            });
+            .catch(() => {});
     });
 
     document.getElementById('mockForm').addEventListener('submit', async (e) => {
