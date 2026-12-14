@@ -248,6 +248,32 @@ function updateRespBodyActiveDot() {
     if (dot && textarea) {
         dot.classList.toggle('hidden', !textarea.value.trim());
     }
+    const badge = document.getElementById('bodyModeBadge');
+    if (badge && textarea) {
+        const trimmed = textarea.value.trim();
+        const lower = trimmed.toLowerCase();
+        if (badge.textContent === 'Plain Text') {
+            if (lower.startsWith('<!doctype html') || lower.startsWith('<html')) {
+                badge.textContent = 'HTML';
+            } else if (lower.startsWith('<')) {
+                badge.textContent = 'XML';
+            } else if (lower.startsWith('{') || lower.startsWith('[')) {
+                badge.textContent = 'Invalid JSON';
+            }
+        } else if (badge.textContent === 'Dynamic Template' && (lower.startsWith('{') || lower.startsWith('['))) {
+            const sanitized = trimmed.replace(/\{\{\s*randomInt\b[^}]*\}\}/g, '0');
+            try {
+                JSON.parse(sanitized);
+            } catch (_) {
+                badge.textContent = 'Invalid JSON';
+            }
+        }
+    }
+    const formatBtn = document.getElementById('formatBodyJsonBtn');
+    if (formatBtn && badge) {
+        const isNonJson = ['HTML', 'XML', 'Plain Text', 'Invalid JSON'].includes(badge.textContent);
+        formatBtn.classList.toggle('hidden', isNonJson);
+    }
 }
 
 function updateMockProjectInactiveBanner() {
@@ -1174,6 +1200,19 @@ export function bindEditorEvents({ renderAll }) {
             errBox.textContent = `Mock name "${name}" already exists in this project.`;
             errBox.classList.remove('hidden');
             return;
+        }
+
+        const rawRespBody = (document.getElementById('mockResponseBodyTextarea').value || '').trim();
+        if (rawRespBody.startsWith('{') || rawRespBody.startsWith('[')) {
+            const sanitizedRespBody = rawRespBody.replace(/\{\{\s*randomInt\b[^}]*\}\}/g, '0');
+            try {
+                JSON.parse(sanitizedRespBody);
+            } catch (_) {
+                errBox.textContent = 'Response Body has invalid JSON syntax.';
+                errBox.classList.remove('hidden');
+                errBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                return;
+            }
         }
 
         syncFormToJson();
