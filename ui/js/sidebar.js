@@ -54,7 +54,8 @@ export function renderSidebarTree() {
                     : (isProjectRunning ? 'Mock is active' : 'Mock is enabled, but paused while project is inactive');
                 return `
                     <div class="tree-mock-item ${isSelected ? 'selected' : ''} ${(!s.enabled || !isProjectRunning) ? 'disabled-mock' : ''}"
-                         data-stub-id="${escapeHtml(s.id)}" data-project-id="${proj.id}">
+                         data-stub-id="${escapeHtml(s.id)}" data-project-id="${proj.id}"
+                         title="${escapeHtml(s.name)}&#10;${escapeHtml(s.urlPattern)}">
                         <div class="tree-mock-main">
                             <div class="tree-mock-top">
                                 <span class="method-badge method-${escapeHtml(s.method)}">${escapeHtml(s.method)}</span>

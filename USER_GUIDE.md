@@ -64,6 +64,8 @@ Global WireMock response templating is enabled, so you can also reference incomi
 3. Adjust **Authorization**, **Request Headers**, or **Request Body** as needed, or click **Copy cURL** to run the request from your terminal.
 4. Click **Send Request** to inspect the HTTP status, matched mock name, latency, response headers, and response body.
 
+> **Note:** The Playground has a 5-second request timeout. To test mocks with a delay longer than 5s, click **Copy cURL** and run it from your terminal.
+
 ![API Playground](./.github/assets/tutorial/04-api-playground.png)
 
 ## 6. Inspect Request Logs

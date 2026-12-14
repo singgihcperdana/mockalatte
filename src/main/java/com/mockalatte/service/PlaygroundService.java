@@ -64,7 +64,7 @@ public class PlaygroundService {
 
         URI targetUri = URI.create("http://127.0.0.1:" + runningPort + rawPath);
         HttpRequest.Builder reqBuilder = HttpRequest.newBuilder(targetUri)
-                .timeout(Duration.ofSeconds(15));
+                .timeout(Duration.ofSeconds(5));
 
         if (request.headers() != null) {
             for (Map.Entry<String, String> entry : request.headers().entrySet()) {
@@ -149,7 +149,7 @@ public class PlaygroundService {
         } catch (HttpTimeoutException ex) {
             throw new ResponseStatusException(
                     HttpStatus.GATEWAY_TIMEOUT,
-                    "Playground request timed out after 15s. Use Copy cURL or an external client to test longer delays."
+                    "Playground request timed out after 5s. Use Copy cURL or an external client to test longer delays."
             );
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
