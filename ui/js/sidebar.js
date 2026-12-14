@@ -96,9 +96,7 @@ export function renderSidebarTree() {
                         <span class="project-name" title="${escapeHtml(proj.name)}">${escapeHtml(proj.name)}</span>
                         <span class="port-badge">:${proj.port}</span>
                     </div>
-                    <div class="tree-project-actions d-flex align-items-center gap-1">
-                        <button type="button" class="tree-icon-btn" data-add-mock-project="${proj.id}" title="Create New Mock in ${escapeHtml(proj.name)}">+ Mock</button>
-                        ${isAdmin() ? `
+                    <div class="tree-project-actions d-flex align-items-center">
                         <div class="dropdown">
                             <button type="button" class="tree-icon-btn tree-project-menu-btn d-inline-flex align-items-center justify-content-center" style="width: 24px; height: 24px; padding: 0;" data-bs-toggle="dropdown" aria-expanded="false" title="Project actions" aria-label="Project actions">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -108,11 +106,13 @@ export function renderSidebarTree() {
                                 </svg>
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 150px; font-size: 12.5px;">
+                                <li><button type="button" class="dropdown-item" data-add-mock-project="${proj.id}">New Mock</button></li>
+                                ${isAdmin() ? `
                                 <li><button type="button" class="dropdown-item" data-project-action="toggle" data-project-id="${proj.id}">${proj.enabled ? 'Deactivate' : 'Activate'}</button></li>
                                 <li><hr class="dropdown-divider"></li>
-                                <li><button type="button" class="dropdown-item text-danger" data-project-action="delete" data-project-id="${proj.id}">Delete</button></li>
+                                <li><button type="button" class="dropdown-item text-danger" data-project-action="delete" data-project-id="${proj.id}">Delete</button></li>` : ''}
                             </ul>
-                        </div>` : ''}
+                        </div>
                     </div>
                 </div>
                 ${isExpanded ? `<div class="tree-children">${childrenHtml}</div>` : ''}

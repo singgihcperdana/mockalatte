@@ -199,8 +199,6 @@ export function renderMockEditor() {
             renderMappingJsonPreview(stub.mappingJson);
             syncResponseFieldsFromJsonString(stub.mappingJson);
         } else {
-            document.getElementById('deleteSingleMockBtn').classList.add('hidden');
-
             document.getElementById('mockNameInput').value = 'New Mock Endpoint';
             document.getElementById('mockPriorityInput').value = 1;
             document.getElementById('mockMethodSelect').value = 'GET';
@@ -229,9 +227,18 @@ export function renderMockEditor() {
         if (regexTestInput) regexTestInput.value = '';
         updateRegexHelperUI();
         updateMockProjectInactiveBanner();
+        updateRespBodyActiveDot();
         document.getElementById('mockFormError').classList.add('hidden');
     } finally {
         state.syncLock = false;
+    }
+}
+
+function updateRespBodyActiveDot() {
+    const textarea = document.getElementById('mockResponseBodyTextarea');
+    const dot = document.getElementById('respBodyActiveDot');
+    if (dot && textarea) {
+        dot.classList.toggle('hidden', !textarea.value.trim());
     }
 }
 
@@ -849,7 +856,10 @@ export function bindEditorEvents({ renderAll }) {
         elem.addEventListener('change', syncFormToJson);
     });
 
-    document.getElementById('mockResponseBodyTextarea').addEventListener('input', syncFormToJson);
+    document.getElementById('mockResponseBodyTextarea').addEventListener('input', () => {
+        updateRespBodyActiveDot();
+        syncFormToJson();
+    });
     document.getElementById('mockEnabledCheckbox').addEventListener('change', updateMockProjectInactiveBanner);
     document.getElementById('goToProjectSettingsFromMockBtn').addEventListener('click', () => {
         state.contextLevel = 'project';
