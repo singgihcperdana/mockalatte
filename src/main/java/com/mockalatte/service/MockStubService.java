@@ -72,6 +72,43 @@ public class MockStubService {
     }
 
     @Transactional
+    public MockStubResponse duplicateStub(UUID projectId, UUID stubId, String username, boolean isAdmin) {
+        projectService.requireAccessibleProject(projectId, username, isAdmin);
+        MockStub source = findStubOrThrow(projectId, stubId);
+
+        MockStub copy = new MockStub();
+        copy.setProjectId(projectId);
+        copy.setName(buildDuplicateName(projectId, source.getName()));
+        copy.setPriority(source.getPriority());
+        copy.setMethod(source.getMethod());
+        copy.setUrlMatchType(source.getUrlMatchType());
+        copy.setUrlPattern(source.getUrlPattern());
+        copy.setStatusCode(source.getStatusCode());
+        copy.setDelayMs(source.getDelayMs());
+        copy.setEnabled(source.isEnabled());
+        copy.setMappingJson(source.getMappingJson());
+
+        MockStub saved = mockStubRepository.save(copy);
+        saved.setMappingJson(withStubIdInMappingJson(saved.getId(), saved.getMappingJson()));
+        saved = mockStubRepository.save(saved);
+        wireMockManager.syncStub(saved);
+        return MockStubResponse.from(saved);
+    }
+
+    private String buildDuplicateName(UUID projectId, String originalName) {
+        String base = originalName == null ? "Mock" : originalName.trim();
+        String candidate = base + " (Copy)";
+        if (!mockStubRepository.existsByProjectIdAndNameIgnoreCase(projectId, candidate)) {
+            return candidate;
+        }
+        int index = 2;
+        while (mockStubRepository.existsByProjectIdAndNameIgnoreCase(projectId, base + " (Copy " + index + ")")) {
+            index++;
+        }
+        return base + " (Copy " + index + ")";
+    }
+
+    @Transactional
     public MockStubResponse toggleStub(UUID projectId, UUID stubId, String username, boolean isAdmin) {
         projectService.requireAccessibleProject(projectId, username, isAdmin);
         MockStub stub = findStubOrThrow(projectId, stubId);

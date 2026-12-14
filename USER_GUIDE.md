@@ -36,6 +36,7 @@ Each project runs its own isolated WireMock server on a dedicated port (default 
    - Choose **Response Body** mode (**Static JSON**, **Plain Text / XML**, or **Dynamic Template**) and use **+ Insert Dynamic** for Handlebars expressions like `{{randomValue type='UUID'}}` or `{{now format='yyyy-MM-dd HH:mm:ss'}}`.
    - Add custom **Response Headers** or inspect/edit the raw **Mapping JSON** (`{}`).
 4. Click **Save**. Changes sync to the project's live WireMock port immediately without restarting.
+5. To clone an existing mock, open it and click **Duplicate** — this pre-fills a new mock form with ` (Copy)` and `Priority + 1` so you can adjust and click **Save**.
 
 ![Mock Endpoint Editor](./.github/assets/tutorial/03-mock-editor.png)
 

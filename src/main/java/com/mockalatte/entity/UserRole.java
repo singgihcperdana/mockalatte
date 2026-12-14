@@ -2,5 +2,9 @@ package com.mockalatte.entity;
 
 public enum UserRole {
     ADMIN,
-    DEVELOPER
+    DEVELOPER;
+
+    public String authority() {
+        return "ROLE_" + name();
+    }
 }

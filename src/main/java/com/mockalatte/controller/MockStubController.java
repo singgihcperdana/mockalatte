@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
+import static com.mockalatte.security.SecurityUtils.isAdmin;
+
 @RestController
 @RequestMapping("/api/projects/{projectId}/stubs")
 public class MockStubController {
@@ -80,6 +82,17 @@ public class MockStubController {
                 projectId, stubId, authentication.getName(), isAdmin(authentication)));
     }
 
+    @PostMapping("/{stubId}/duplicate")
+    public ResponseEntity<ApiResponse<MockStubResponse>> duplicateStub(
+            @PathVariable UUID projectId,
+            @PathVariable UUID stubId,
+            Authentication authentication
+    ) {
+        MockStubResponse duplicated = mockStubService.duplicateStub(
+                projectId, stubId, authentication.getName(), isAdmin(authentication));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.created(duplicated));
+    }
+
     @DeleteMapping("/{stubId}")
     public ApiResponse<Void> deleteStub(
             @PathVariable UUID projectId,
@@ -88,10 +101,5 @@ public class MockStubController {
     ) {
         mockStubService.deleteStub(projectId, stubId, authentication.getName(), isAdmin(authentication));
         return ApiResponse.ok(null);
-    }
-
-    private boolean isAdmin(Authentication authentication) {
-        return authentication != null && authentication.getAuthorities().stream()
-                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 }

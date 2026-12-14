@@ -29,6 +29,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
+import static com.mockalatte.security.SecurityUtils.isAdmin;
+
 @RestController
 @RequestMapping("/api/projects")
 @RequiredArgsConstructor
@@ -92,10 +94,5 @@ public class ProjectController {
     ) {
         return ApiResponse.ok(playgroundService.execute(
                 id, request, authentication.getName(), isAdmin(authentication)));
-    }
-
-    private boolean isAdmin(Authentication authentication) {
-        return authentication != null && authentication.getAuthorities().stream()
-                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 }

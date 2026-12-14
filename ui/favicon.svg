@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Steam -->
+  <path d="M27 16c-2.5-3.5 2-6.5 0-10" stroke="#8E8E8E" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M36 16c-2.5-3.5 2-6.5 0-10" stroke="#8E8E8E" stroke-width="2.6" stroke-linecap="round"/>
+
+  <!-- Saucer shadow -->
+  <ellipse cx="30" cy="54.5" rx="20" ry="4" fill="#E6D5C3"/>
+
+  <!-- Saucer -->
+  <ellipse cx="30" cy="51.5" rx="20" ry="5.5" fill="#FBF7F3" stroke="#23140E" stroke-width="3"/>
+
+  <!-- Cup handle -->
+  <path d="M46.5 29c5.5 0 8.5 3.2 8.5 7.5S52 44 45.5 44" stroke="#23140E" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+
+  <!-- Cup body -->
+  <path d="M12 27h36v8c0 10-7.5 16.5-18 16.5S12 45 12 35v-8z" fill="#FBF7F3" stroke="#23140E" stroke-width="3" stroke-linejoin="round"/>
+
+  <!-- Cup rim -->
+  <ellipse cx="30" cy="27" rx="18" ry="6.5" fill="#FBF7F3" stroke="#23140E" stroke-width="3"/>
+
+  <!-- Caramel latte surface -->
+  <ellipse cx="30" cy="27" rx="14.5" ry="4.6" fill="#C68B59"/>
+
+  <!-- Curly braces {} latte art -->
+  <text x="30" y="29.4" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" font-weight="800" fill="#FFFFFF">{ }</text>
+</svg>
