@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
+import static com.mockalatte.security.SecurityUtils.isAdmin;
+
 @RestController
 @RequestMapping("/api/projects/{projectId}/logs")
 public class RequestLogController {
@@ -58,10 +60,5 @@ public class RequestLogController {
         projectService.requireAccessibleProject(projectId, authentication.getName(), isAdmin(authentication));
         requestLogService.clearLogs(projectId);
         return ApiResponse.ok(null);
-    }
-
-    private boolean isAdmin(Authentication authentication) {
-        return authentication != null && authentication.getAuthorities().stream()
-                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 }

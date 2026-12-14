@@ -231,6 +231,8 @@ export function renderMockEditor() {
         if (regexTestInput) regexTestInput.value = '';
         updateRegexHelperUI();
         updateMockProjectInactiveBanner();
+        const dupBtn = document.getElementById('duplicateMockBtn');
+        if (dupBtn) dupBtn.classList.toggle('hidden', !state.editingStubId);
         document.getElementById('mockFormError').classList.add('hidden');
     } finally {
         state.syncLock = false;
@@ -1254,4 +1256,26 @@ export function bindEditorEvents({ renderAll }) {
             }
         });
     });
+
+    const dupBtn = document.getElementById('duplicateMockBtn');
+    if (dupBtn) {
+        dupBtn.addEventListener('click', () => {
+            if (!state.editingStubId) return;
+            const nameInput = document.getElementById('mockNameInput');
+            const currentName = (nameInput.value || '').trim();
+            state.editingStubId = null;
+            nameInput.value = currentName ? `${currentName} (Copy)` : 'New Mock (Copy)';
+            const priorityInput = document.getElementById('mockPriorityInput');
+            if (priorityInput) {
+                const currentPriority = Math.max(1, parseInt(priorityInput.value || '1', 10) || 1);
+                priorityInput.value = currentPriority + 1;
+            }
+            const breadcrumbLabel = document.getElementById('breadcrumbMockLabel');
+            if (breadcrumbLabel) breadcrumbLabel.textContent = 'New Mock';
+            dupBtn.classList.add('hidden');
+            nameInput.focus();
+            nameInput.select();
+            showToast('Mock duplicated into form — edit and click Save');
+        });
+    }
 }
