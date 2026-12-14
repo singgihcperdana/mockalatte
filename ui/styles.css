@@ -947,3 +947,11 @@ button.user-chip:hover {
         overflow-y: auto;
     }
 }
+
+.tree-mock-item.disabled-mock {
+    opacity: 1;
+}
+
+.tree-mock-item.disabled-mock .tree-mock-main {
+    opacity: 0.58;
+}
