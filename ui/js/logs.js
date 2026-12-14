@@ -114,8 +114,12 @@ export function renderRequestLogs() {
     container.innerHTML = logs.map(log => {
         const ts = formatLogTimestamp(log.time);
         const isOpen = openLogIds.has(log.id) ? ' open' : '';
+        const targetProjectId = log.projectId || (isAllProjects ? '' : proj.id);
         const projectBadge = isAllProjects && log.projectName
             ? `<span class="sem-badge" style="background: rgba(92,58,33,0.1); color: var(--brand-primary);">${escapeHtml(log.projectName)} :${escapeHtml(String(log.projectPort))}</span>`
+            : '';
+        const openInEditorBtn = log.matched && log.matchedStubId && targetProjectId
+            ? `<button type="button" class="btn btn-soft btn-sm py-0 px-2 open-log-stub-btn" data-project-id="${escapeHtml(targetProjectId)}" data-stub-id="${escapeHtml(log.matchedStubId)}" style="font-size: 11.5px;">Open in Editor</button>`
             : '';
         return `
         <article class="card p-3">
@@ -127,6 +131,7 @@ export function renderRequestLogs() {
                     ${log.matched
                         ? `<span class="sem-badge badge-ok">MATCHED: ${escapeHtml(log.matchedName)}</span>`
                         : `<span class="sem-badge badge-warn">UNMATCHED</span>`}
+                    ${openInEditorBtn}
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     <span class="sem-badge ${log.status >= 400 ? 'badge-error' : 'badge-ok'}">HTTP ${log.status}</span>
@@ -303,7 +308,33 @@ export function bindLogsEvents({ renderAll }) {
         renderLogsView();
     });
 
-    document.getElementById('logListContainer').addEventListener('click', (e) => {
+    document.getElementById('logListContainer').addEventListener('click', async (e) => {
+        const openStubBtn = e.target.closest('.open-log-stub-btn');
+        if (openStubBtn) {
+            const projectId = openStubBtn.dataset.projectId;
+            const stubId = openStubBtn.dataset.stubId;
+            if (!projectId || !stubId) return;
+            try {
+                await ensureProjectStubsLoaded(projectId);
+                const stub = db.stubs.find(s => s.id === stubId && s.projectId === projectId);
+                if (!stub) {
+                    showToast('Matched mock no longer exists', true);
+                    return;
+                }
+                const proj = getProjectById(projectId);
+                if (proj) proj.expanded = true;
+                state.activeView = 'projects';
+                state.activeProjectId = stub.projectId;
+                state.editingStubId = stub.id;
+                state.contextLevel = 'mock';
+                state.activeWsTab = 'editor';
+                state.playgroundDirty = false;
+                renderAll();
+            } catch (err) {
+                showToast(err.message || 'Failed to load mock stub', true);
+            }
+            return;
+        }
         const copyBtn = e.target.closest('.code-copy-btn');
         if (!copyBtn) return;
         const codeEl = copyBtn.parentElement.querySelector('.code-viewer');

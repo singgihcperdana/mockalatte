@@ -22,11 +22,11 @@ public class DataSeeder implements CommandLineRunner {
         if (userRepository.count() == 0) {
             User admin = new User();
             admin.setUsername("admin");
-            admin.setPasswordHash(passwordEncoder.encode("admin123"));
+            admin.setPasswordHash(passwordEncoder.encode("admin"));
             admin.setRole(UserRole.ADMIN);
             admin.setEnabled(true);
             userRepository.save(admin);
-            log.info("Seeded default ADMIN user 'admin' (password: admin123)");
+            log.info("Seeded default ADMIN user 'admin' (password: admin)");
         }
     }
 }

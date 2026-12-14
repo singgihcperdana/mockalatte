@@ -22,10 +22,9 @@ spring:
 
 mockalatte:
   wiremock:
-    min-port: ${WIREMOCK_MIN_PORT:1024}
-    max-port: ${WIREMOCK_MAX_PORT:65535}
+    min-port: ${WIREMOCK_MIN_PORT:9000}
+    max-port: ${WIREMOCK_MAX_PORT:9009}
     reserved-ports:
-      - 8080
       - 9090
   logs:
     dir: ${MOCKALATTE_LOGS_DIR:./data/logs}
@@ -68,14 +67,3 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:root}
-
----
-spring:
-  config:
-    activate:
-      on-profile: sqlserver
-  datasource:
-    url: ${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=mockalatte;encrypt=true;trustServerCertificate=true}
-    driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
-    username: ${DB_USERNAME:sa}
-    password: ${DB_PASSWORD:YourStrong!Passw0rd}

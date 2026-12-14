@@ -1,8 +1,6 @@
-# Mockalatte — System & Database Architecture
+# Mockalatte - System & Database Architecture
 
-This document gives a quick overview of how **Mockalatte** works under the hood — from the web UI in [`ui/`](./ui/index.html) to the Spring Boot backend, multi-port WireMock servers, and request logging.
-
----
+This document gives a quick overview of how **Mockalatte** works under the hood - from the web UI in [`ui/`](./ui/index.html) to the Spring Boot backend, multi-port WireMock servers, and request logging.
 
 ## 1. High-Level Overview
 
@@ -24,8 +22,6 @@ flowchart LR
     API -->|Read / Filter / Lazy-load| LS
 ```
 
----
-
 ## 2. Database Design (UUID-Based)
 
 All primary keys and foreign keys use **`UUID` (`VARCHAR(36)`)** instead of `AUTO_INCREMENT`, matching WireMock's native stub IDs.
@@ -37,7 +33,6 @@ erDiagram
     users ||--o{ user_project_access : "has"
     projects ||--o{ user_project_access : "assigned to"
     projects ||--o{ mock_stubs : "contains"
-    users ||--o{ mock_stubs : "created by"
 
     projects {
         uuid id PK
@@ -47,6 +42,8 @@ erDiagram
         boolean enabled
         timestamp created_at
         timestamp updated_at
+        varchar created_by
+        varchar updated_by
     }
 
     users {
@@ -57,12 +54,15 @@ erDiagram
         boolean enabled
         timestamp created_at
         timestamp updated_at
+        varchar created_by
+        varchar updated_by
     }
 
     user_project_access {
         uuid user_id PK,FK
         uuid project_id PK,FK
         timestamp assigned_at
+        varchar assigned_by
     }
 
     mock_stubs {
@@ -77,9 +77,10 @@ erDiagram
         int delay_ms
         boolean enabled
         text mapping_json
-        uuid created_by FK
         timestamp created_at
         timestamp updated_at
+        varchar created_by
+        varchar updated_by
     }
 ```
 
@@ -92,15 +93,15 @@ Stores each mock project and its WireMock server port settings.
 |---|---|---|---|
 | `id` | `UUID` / `VARCHAR(36)` | `PK` | Unique project ID |
 | `name` | `VARCHAR(100)` | `NOT NULL, UNIQUE` | Project name (e.g., `product`, `finance`) |
-| `port` | `INT` | `NOT NULL, UNIQUE` | WireMock port (`1024–65535`, excluding `reserved-ports` `8080` & `9090`) |
+| `port` | `INT` | `NOT NULL, UNIQUE` | WireMock port (default `9000–9009`, configurable via `WIREMOCK_MIN_PORT`/`WIREMOCK_MAX_PORT` within `1024–65535`, excluding `reserved-ports` `9090`) |
 | `description` | `VARCHAR(500)` | `NULL` | Short project description |
 | `enabled` | `BOOLEAN` | `NOT NULL, DEFAULT TRUE` | Active flag (controls whether the mock server runs) |
 | `created_at` | `TIMESTAMP` | `NOT NULL` | Created timestamp |
 | `updated_at` | `TIMESTAMP` | `NOT NULL` | Last updated timestamp |
+| `created_by` | `VARCHAR(100)` | `NULL` | Creator username (or `SYSTEM`) |
+| `updated_by` | `VARCHAR(100)` | `NULL` | Last modifier username (or `SYSTEM`) |
 
-> **Note:** `running` is not stored in the DB — it reflects the live runtime state of the `WireMockServer` instance in memory.
-
----
+> **Note:** `running` is not stored in the DB - it reflects the live runtime state of the `WireMockServer` instance in memory.
 
 #### 2.2 `users`
 Stores user accounts and roles for access control (RBAC).
@@ -114,8 +115,8 @@ Stores user accounts and roles for access control (RBAC).
 | `enabled` | `BOOLEAN` | `NOT NULL, DEFAULT TRUE` | Account active flag |
 | `created_at` | `TIMESTAMP` | `NOT NULL` | Created timestamp |
 | `updated_at` | `TIMESTAMP` | `NOT NULL` | Last updated timestamp |
-
----
+| `created_by` | `VARCHAR(100)` | `NULL` | Creator username (or `SYSTEM`) |
+| `updated_by` | `VARCHAR(100)` | `NULL` | Last modifier username (or `SYSTEM`) |
 
 #### 2.3 `user_project_access`
 Many-to-many join table linking `users` (specifically `DEVELOPER` accounts) to `projects`.
@@ -125,8 +126,7 @@ Many-to-many join table linking `users` (specifically `DEVELOPER` accounts) to `
 | `user_id` | `UUID` / `VARCHAR(36)` | `PK, FK -> users.id (ON DELETE CASCADE)` | User ID |
 | `project_id` | `UUID` / `VARCHAR(36)` | `PK, FK -> projects.id (ON DELETE CASCADE)` | Assigned project ID |
 | `assigned_at` | `TIMESTAMP` | `NOT NULL` | Assignment timestamp |
-
----
+| `assigned_by` | `VARCHAR(100)` | `NULL` | Assigner username (or `SYSTEM`) |
 
 #### 2.4 `mock_stubs`
 Stores mock endpoint definitions for each project.
@@ -144,15 +144,14 @@ Stores mock endpoint definitions for each project.
 | `delay_ms` | `INT` | `NOT NULL, DEFAULT 0` | `fixedDelayMilliseconds` |
 | `enabled` | `BOOLEAN` | `NOT NULL, DEFAULT TRUE` | Active flag |
 | `mapping_json` | `TEXT` / `JSONB` | `NOT NULL` | Minified WireMock `StubMapping` JSON |
-| `created_by` | `UUID` / `VARCHAR(36)` | `NULL, FK -> users.id (ON DELETE SET NULL)` | Creator user |
 | `created_at` | `TIMESTAMP` | `NOT NULL` | Created timestamp |
 | `updated_at` | `TIMESTAMP` | `NOT NULL` | Last updated timestamp |
+| `created_by` | `VARCHAR(100)` | `NULL` | Creator username (or `SYSTEM`) |
+| `updated_by` | `VARCHAR(100)` | `NULL` | Last modifier username (or `SYSTEM`) |
 
 **Why store summary columns alongside `mapping_json`?**
 - Summary columns (`name`, `method`, `url_pattern`, `enabled`, `priority`) keep sidebar tree queries, search, and filtering fast without parsing JSON.
 - `mapping_json` holds the full WireMock mapping (`queryParameters`, `headers`, `basicAuthCredentials`, `bodyPatterns`, `response.headers`, `response.jsonBody` / `response.body`, response templating) so it can be loaded straight into `WireMockServer`.
-
----
 
 ## 3. Multi-Port WireMock Lifecycle
 
@@ -166,29 +165,25 @@ Stores mock endpoint definitions for each project.
 2. **Runtime Updates:**
    - **Enabling/disabling a project or changing its port:** stops the old server instance (if running) and starts it on the new port if `enabled = true`.
    - **Adding, editing, toggling, or deleting a stub:** syncs immediately (`addStubMapping` / `editStubMapping` / `removeStubMapping`) with the project's `WireMockServer` without restarting the port.
-   - **Port Validation:** `8080` and `9090` are reserved (`reserved-ports`); default allowed range is `1024–65535` (configurable via `WIREMOCK_MIN_PORT` / `WIREMOCK_MAX_PORT`); checked against the DB and a live `ServerSocket` bind test before saving.
-
----
+   - **Port Validation:** `9090` is reserved (`reserved-ports`); default allowed range is `9000–9009` (configurable via `WIREMOCK_MIN_PORT` / `WIREMOCK_MAX_PORT`); checked against the DB and a live `ServerSocket` bind test before saving.
 
 ## 4. Request Logs Architecture (In-Memory Ring Buffer + Rolling Files)
 
 Request logs are **not stored in the relational database**, keeping high mock traffic from slowing down DB writes. Instead, Mockalatte uses two layers:
 
-### 4.1 Layer 1 — In-Memory Ring Buffer (Fast UI & Auto-Refresh)
+### 4.1 Layer 1 - In-Memory Ring Buffer (Fast UI & Auto-Refresh)
 - Stored in `RequestLogService` as `ConcurrentHashMap<UUID, ConcurrentLinkedDeque<RequestLogEntry>>` (keyed by `projectId`).
 - **Memory Limits:**
   - Keeps up to **300 recent entries** per project by default (`addFirst`, trimming oldest with `pollLast`).
   - `reqBody` and `respBody` previews in RAM are capped at **16 KB** per field with a `truncated = true/false` flag.
 - **UI Actions:**
-  - The global **Request Logs** page filters across `All Projects`, a specific project, a specific mock, and match status (`All Requests`, `Matched Only`, `Unmatched Only`) straight from memory — fast enough for the 5-second auto-refresh.
+  - The global **Request Logs** page filters across `All Projects`, a specific project, a specific mock, and match status (`All Requests`, `Matched Only`, `Unmatched Only`) straight from memory - fast enough for the 5-second auto-refresh.
   - **Clear Logs** clears the in-memory `Deque` for the selected project (or all accessible projects in `All Projects` mode) without deleting the log archive files.
 
-### 4.2 Layer 2 — Daily `.jsonl` Files (Persistence)
+### 4.2 Layer 2 - Daily `.jsonl` Files (Persistence)
 - Every `ServeEvent` is also written to daily **JSON Lines (`.jsonl`)** files under `./data/logs/<project-id>/requests-YYYY-MM-DD.jsonl` (`data/` is git-ignored).
 - **Startup Hydration:** When the app starts and logs are first requested for a project, `RequestLogService` reads the latest entries from today's `.jsonl` file back into the in-memory `Deque`.
 - **Lazy-Loading Full Payloads:** When a user expands `View Request & Response Details` on a truncated log entry, the UI calls `GET /api/projects/{projectId}/logs/{logId}` to fetch the full untruncated payload from `.jsonl`.
-
----
 
 ## 5. Role-Based Access Control (RBAC)
 
@@ -198,8 +193,6 @@ Request logs are **not stored in the relational database**, keeping high mock tr
 | Create / Edit / Delete Projects & Ports | Yes | No |
 | View Projects | All projects | Assigned projects in `user_project_access` |
 | Manage Mock Stubs, Playground & Logs | All projects | Assigned projects only |
-
----
 
 ## 6. REST API Overview (Management Backend `:9090`)
 
@@ -219,6 +212,7 @@ All endpoints below run on the management port (`:9090`) using session-based aut
 | `POST` | `/api/projects` | `ADMIN` | Create project and start `WireMockServer` if `enabled = true` |
 | `PUT` | `/api/projects/{projectId}` | `ADMIN` | Update name, port, description, or `enabled` (restarts/stops server port) |
 | `DELETE` | `/api/projects/{projectId}` | `ADMIN` | Stop `WireMockServer` and delete project + its `mock_stubs` |
+| `GET` | `/api/projects/port-range` | Authenticated | Get configured `minPort` and `maxPort` range for UI validation |
 | `GET` | `/api/projects/check-port` | `ADMIN` | Check port availability (`?port=9004&excludeProjectId=...`) against DB, `reserved-ports`, and OS socket |
 | `POST` | `/api/projects/{projectId}/playground` | Assigned / `ADMIN` | Proxy a test request from the API Playground to the project's `WireMockServer` and return matched stub info |
 

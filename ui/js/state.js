@@ -121,6 +121,7 @@ export const state = {
     userSearch: '',
     loadedStubProjects: new Set(),
     usersLoaded: false,
+    portRange: { minPort: 9000, maxPort: 9009 },
     syncLock: false
 };
 

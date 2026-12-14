@@ -5,9 +5,11 @@
 <p align="center">
   <a href="https://github.com/singgihcperdana/mockalatte/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/singgihcperdana/mockalatte/ci.yml?branch=main&logo=github&label=CI" alt="CI"></a>
   <a href="https://github.com/singgihcperdana/mockalatte/releases"><img src="https://img.shields.io/github/v/release/singgihcperdana/mockalatte?include_prereleases&logo=github&label=release" alt="Release"></a>
-  <a href="https://github.com/singgihcperdana/mockalatte/releases"><img src="https://img.shields.io/github/downloads/singgihcperdana/mockalatte/total?logo=github&label=downloads" alt="Downloads"></a>
-  <img src="https://img.shields.io/badge/Java-21-orange?logo=openjdk" alt="Java 21">
-  <img src="https://img.shields.io/badge/Spring%20Boot-3.4-6DB33F?logo=springboot&logoColor=white" alt="Spring Boot 3.4">
+  <a href="https://github.com/singgihcperdana/mockalatte/pkgs/container/mockalatte"><img src="https://img.shields.io/badge/Docker-ghcr.io%2Fsinggihcperdana%2Fmockalatte-2496ED?logo=docker&logoColor=white" alt="Docker"></a>
+  <br>
+  <img src="https://img.shields.io/badge/Java-orange?logo=openjdk&logoColor=white" alt="Java">
+  <img src="https://img.shields.io/badge/Spring%20Boot-6DB33F?logo=springboot&logoColor=white" alt="Spring Boot">
+  <img src="https://img.shields.io/badge/WireMock-222222?logo=wiremock&logoColor=white" alt="WireMock">
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/singgihcperdana/mockalatte?logo=opensourceinitiative&color=brightgreen" alt="License"></a>
 </p>
 
@@ -24,8 +26,6 @@ Multi-port HTTP mock server manager with a clean, offline-ready web UI built on 
 - **Role-Based Access Control:** `ADMIN` (manage users, project access, and projects) and `DEVELOPER` (manage mocks and view logs for assigned projects).
 - **100% Offline UI:** Zero external CDN dependencies.
 
----
-
 ## Preview
 
 ### Mock Editor
@@ -37,9 +37,9 @@ Multi-port HTTP mock server manager with a clean, offline-ready web UI built on 
 ### Global Request Logs
 ![Global Request Logs](./.github/assets/screenshot-logs.png)
 
----
+## Quick Start
 
-## Quick Start (Windows / Linux)
+### 1. Run with JAR
 
 **Requirements:** Java 21+
 
@@ -49,30 +49,43 @@ Multi-port HTTP mock server manager with a clean, offline-ready web UI built on 
    - **Linux / macOS:** `./start.sh` (or `java -jar mockalatte-0.1.0-SNAPSHOT.jar`)
 3. Open `http://localhost:9090`.
 
----
+### 2. Run with Docker
+
+**Requirements:** Docker
+
+1. Start the container:
+   ```bash
+   docker run -d \
+     --name mockalatte \
+     -p 9090:9090 \
+     -p 9000-9009:9000-9009 \
+     -v mockalatte_data:/app/data \
+     ghcr.io/singgihcperdana/mockalatte:latest
+   ```
+2. Open `http://localhost:9090`.
+
+> On Linux, you can alternatively use `--network host` instead of mapping a port range.
 
 ## Default Login
 
 On first startup, if no users exist, Mockalatte seeds a default admin account:
 
 - **Username:** `admin`
-- **Password:** `admin123`
+- **Password:** `admin`
 
 > Please change the default admin password immediately via **Users & Access** after signing in.
-
----
 
 ## Configuration (Environment Variables)
 
 | Variable | Default | Description |
 | --- | --- | --- |
 | `SERVER_PORT` | `9090` | Web UI & management API port |
-| `SPRING_PROFILES_ACTIVE` | `h2` | Database profile: `h2`, `postgres`, `mysql`, `sqlserver` |
+| `SPRING_PROFILES_ACTIVE` | `h2` | Database profile: `h2`, `postgres`, `mysql` |
 | `DB_URL` | `jdbc:h2:file:./data/db/mockalatte` | JDBC URL (defaults to `./data/db` for `h2`) |
 | `DB_USERNAME` | `sa` | Database username |
 | `DB_PASSWORD` | *(empty)* | Database password |
-| `WIREMOCK_MIN_PORT` | `1024` | Minimum allowed project mock port |
-| `WIREMOCK_MAX_PORT` | `65535` | Maximum allowed project mock port |
+| `WIREMOCK_MIN_PORT` | `9000` | Minimum allowed project mock port |
+| `WIREMOCK_MAX_PORT` | `9009` | Maximum allowed project mock port |
 | `MOCKALATTE_LOGS_DIR` | `./data/logs` | Directory for daily JSONL request logs |
 
 ### Example: Run with PostgreSQL
@@ -84,8 +97,6 @@ DB_USERNAME=postgres \
 DB_PASSWORD=secret \
 java -jar mockalatte-0.1.0-SNAPSHOT.jar
 ```
-
----
 
 ## Development Mode
 

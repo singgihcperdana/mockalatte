@@ -1,0 +1,27 @@
+changelog:
+  exclude:
+    authors:
+      - github-actions[bot]
+      - app/github-actions
+  categories:
+    - title: Features
+      labels:
+        - feat
+        - feature
+        - enhancement
+    - title: Bug Fixes
+      labels:
+        - fix
+        - bug
+    - title: Documentation
+      labels:
+        - docs
+        - documentation
+    - title: Maintenance
+      labels:
+        - chore
+        - refactor
+        - ci
+    - title: Other Changes
+      labels:
+        - "*"
