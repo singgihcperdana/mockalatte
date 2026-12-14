@@ -110,10 +110,16 @@ export function renderWorkspace() {
     document.getElementById('wsHeaderNewMockBtn').classList.toggle('hidden', !isProjectCtx && !currentStub);
 
     const breadcrumb = document.getElementById('wsBreadcrumb');
-    breadcrumb.classList.toggle('hidden', isProjectCtx);
-    if (!isProjectCtx) {
-        document.getElementById('breadcrumbProjectBtn').textContent = proj.name;
-        document.getElementById('breadcrumbMockLabel').textContent = currentStub ? currentStub.name : 'New Mock';
+    breadcrumb.classList.remove('hidden');
+    document.getElementById('breadcrumbProjectBtn').textContent = proj.name;
+    const breadcrumbSep = document.getElementById('breadcrumbSep');
+    const breadcrumbMockLabel = document.getElementById('breadcrumbMockLabel');
+    if (breadcrumbSep) breadcrumbSep.classList.toggle('hidden', isProjectCtx);
+    if (breadcrumbMockLabel) {
+        breadcrumbMockLabel.classList.toggle('hidden', isProjectCtx);
+        if (!isProjectCtx) {
+            breadcrumbMockLabel.textContent = currentStub ? currentStub.name : 'New Mock';
+        }
     }
 
     state.activeWsTab = isProjectCtx ? 'detail' : 'editor';
