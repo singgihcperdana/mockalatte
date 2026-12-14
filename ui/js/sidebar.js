@@ -6,7 +6,7 @@ import {
     getProjectById
 } from './state.js';
 import { escapeHtml, openConfirmModal, showToast } from './utils.js';
-import { ensureProjectStubsLoaded, apiFetch, loadProjectStubs } from './api.js';
+import { ensureProjectStubsLoaded, apiFetch, loadProjectStubs, loadProjectsAndStubs } from './api.js';
 
 export function renderSidebarTree() {
     document.getElementById('openNewProjectBtn').classList.toggle('hidden', !isAdmin());
@@ -93,11 +93,26 @@ export function renderSidebarTree() {
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                         </span>
                         <span class="status-dot ${proj.running ? 'running' : 'stopped'}" style="margin-left: -4.5px;" title="${proj.running ? 'Running' : 'Stopped'}"></span>
-                        <span class="project-name">${escapeHtml(proj.name)}</span>
+                        <span class="project-name" title="${escapeHtml(proj.name)}">${escapeHtml(proj.name)}</span>
                         <span class="port-badge">:${proj.port}</span>
                     </div>
-                    <div class="tree-project-actions">
+                    <div class="tree-project-actions d-flex align-items-center gap-1">
                         <button type="button" class="tree-icon-btn" data-add-mock-project="${proj.id}" title="Create New Mock in ${escapeHtml(proj.name)}">+ Mock</button>
+                        ${isAdmin() ? `
+                        <div class="dropdown">
+                            <button type="button" class="tree-icon-btn tree-project-menu-btn d-inline-flex align-items-center justify-content-center" style="width: 24px; height: 24px; padding: 0;" data-bs-toggle="dropdown" aria-expanded="false" title="Project actions" aria-label="Project actions">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <circle cx="12" cy="5" r="2.2"/>
+                                    <circle cx="12" cy="12" r="2.2"/>
+                                    <circle cx="12" cy="19" r="2.2"/>
+                                </svg>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 150px; font-size: 12.5px;">
+                                <li><button type="button" class="dropdown-item" data-project-action="toggle" data-project-id="${proj.id}">${proj.enabled ? 'Deactivate' : 'Activate'}</button></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><button type="button" class="dropdown-item text-danger" data-project-action="delete" data-project-id="${proj.id}">Delete</button></li>
+                            </ul>
+                        </div>` : ''}
                     </div>
                 </div>
                 ${isExpanded ? `<div class="tree-children">${childrenHtml}</div>` : ''}
@@ -171,6 +186,68 @@ export function bindSidebarEvents({ renderWorkspace }) {
             return;
         }
 
+        const projMenuBtn = e.target.closest('.tree-project-menu-btn');
+        if (projMenuBtn) {
+            return;
+        }
+
+        const projActionBtn = e.target.closest('[data-project-action]');
+        if (projActionBtn) {
+            e.stopPropagation();
+            const action = projActionBtn.dataset.projectAction;
+            const pid = projActionBtn.dataset.projectId;
+            const proj = getProjectById(pid);
+            if (!proj) return;
+
+            if (action === 'toggle') {
+                try {
+                    const updated = await apiFetch(`/projects/${pid}`, {
+                        method: 'PUT',
+                        body: JSON.stringify({
+                            name: proj.name,
+                            port: proj.port,
+                            description: proj.description || '',
+                            enabled: !proj.enabled
+                        })
+                    });
+                    await loadProjectsAndStubs();
+                    renderSidebarTree();
+                    renderWorkspace();
+                    showToast(`Project "${updated.name}" ${updated.enabled ? 'activated' : 'deactivated'}`);
+                } catch (err) {
+                    showToast(err.message, true);
+                }
+                return;
+            }
+
+            if (action === 'delete') {
+                openConfirmModal({
+                    title: 'Delete Project',
+                    message: `Delete project "${proj.name}" (:${proj.port}) and all its mocks?`,
+                    confirmLabel: 'Delete Project',
+                    onConfirm: async () => {
+                        try {
+                            await apiFetch(`/projects/${pid}`, { method: 'DELETE' });
+                            await loadProjectsAndStubs();
+                            if (state.activeProjectId === pid) {
+                                state.activeProjectId = null;
+                                state.editingStubId = null;
+                                state.contextLevel = 'project';
+                                state.activeWsTab = 'detail';
+                                state.logFilter = 'all';
+                            }
+                            renderSidebarTree();
+                            renderWorkspace();
+                            showToast(`Project "${proj.name}" deleted`);
+                        } catch (err) {
+                            showToast(err.message, true);
+                        }
+                    }
+                });
+                return;
+            }
+        }
+
         const menuBtn = e.target.closest('.tree-mock-menu-btn');
         if (menuBtn) {
             return;
@@ -218,8 +295,6 @@ export function bindSidebarEvents({ renderWorkspace }) {
                 }
                 const breadcrumbLabel = document.getElementById('breadcrumbMockLabel');
                 if (breadcrumbLabel) breadcrumbLabel.textContent = 'New Mock';
-                const delBtn = document.getElementById('deleteSingleMockBtn');
-                if (delBtn) delBtn.classList.add('hidden');
                 nameInput.focus();
                 nameInput.select();
                 showToast('Mock duplicated into form — edit and click Save');

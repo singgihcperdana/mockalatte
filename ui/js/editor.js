@@ -187,8 +187,6 @@ export function renderMockEditor() {
     state.syncLock = true;
     try {
         if (stub) {
-            document.getElementById('deleteSingleMockBtn').classList.remove('hidden');
-
             document.getElementById('mockNameInput').value = stub.name;
             document.getElementById('mockPriorityInput').value = stub.priority;
             document.getElementById('mockMethodSelect').value = stub.method;
@@ -231,8 +229,6 @@ export function renderMockEditor() {
         if (regexTestInput) regexTestInput.value = '';
         updateRegexHelperUI();
         updateMockProjectInactiveBanner();
-        const delBtn = document.getElementById('deleteSingleMockBtn');
-        if (delBtn) delBtn.classList.toggle('hidden', !state.editingStubId);
         document.getElementById('mockFormError').classList.add('hidden');
     } finally {
         state.syncLock = false;
@@ -839,33 +835,6 @@ export function bindEditorEvents({ renderAll }) {
         }
     });
 
-    document.getElementById('deleteProjectBtn').addEventListener('click', () => {
-        const proj = getProjectById(state.activeProjectId);
-        if (!proj) return;
-        openConfirmModal({
-            title: 'Delete Project',
-            message: `Delete project "${proj.name}" (port ${proj.port}) and all its mocks?`,
-            confirmLabel: 'Delete Project',
-            onConfirm: async () => {
-                try {
-                    await apiFetch(`/projects/${proj.id}`, { method: 'DELETE' });
-                    delete db.logs[proj.id];
-                    state.activeProjectId = null;
-                    state.editingStubId = null;
-                    state.contextLevel = 'project';
-                    state.activeWsTab = 'detail';
-                    state.logFilter = 'all';
-                    await loadProjectsAndStubs();
-                    if (isAdmin()) await loadUsers().catch(() => {});
-                    renderAll();
-                    showToast(`Project "${proj.name}" deleted`);
-                } catch (err) {
-                    showToast(err.message, true);
-                }
-            }
-        });
-    });
-
     [
         'mockNameInput',
         'mockPriorityInput',
@@ -1230,30 +1199,5 @@ export function bindEditorEvents({ renderAll }) {
             errBox.textContent = err.message;
             errBox.classList.remove('hidden');
         }
-    });
-
-    document.getElementById('deleteSingleMockBtn').addEventListener('click', () => {
-        const stub = db.stubs.find(s => s.id === state.editingStubId);
-        if (!stub) return;
-        openConfirmModal({
-            title: 'Delete Mock',
-            message: `Delete mock "${stub.name}" (${stub.method} ${stub.urlPattern})?`,
-            confirmLabel: 'Delete Mock',
-            onConfirm: async () => {
-                try {
-                    await apiFetch(`/projects/${stub.projectId}/stubs/${stub.id}`, { method: 'DELETE' });
-                    await loadProjectStubs(stub.projectId);
-                    state.editingStubId = null;
-                    state.contextLevel = 'project';
-                    state.activeWsTab = 'detail';
-                    state.logFilter = 'all';
-                    renderSidebarTree();
-                    renderWorkspace();
-                    showToast(`Mock "${stub.name}" deleted`);
-                } catch (err) {
-                    showToast(err.message, true);
-                }
-            }
-        });
     });
 }

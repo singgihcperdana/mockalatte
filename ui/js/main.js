@@ -242,6 +242,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             renderAll();
         }
     } catch (err) {
+        console.error(err);
         if (err && err.message !== 'Session expired') {
             showToast(err.message || 'Failed to load data from server', true);
         }
