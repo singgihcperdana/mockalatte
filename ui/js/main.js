@@ -133,9 +133,8 @@ function bindTopbarAndModalEvents() {
             renderAll();
             return;
         }
-        const targetProjectId = state.activeProjectId || '__all__';
-        const targetStubId = (state.contextLevel === 'mock' && state.editingStubId) ? state.editingStubId : '';
-        await openGlobalLogsView({ renderAll }, targetProjectId, targetStubId);
+        state.logFilter = 'all';
+        await openGlobalLogsView({ renderAll }, '__all__', '');
     });
 
     document.getElementById('navUsersBtn').addEventListener('click', async () => {
@@ -242,6 +241,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             renderAll();
         }
     } catch (err) {
+        console.error(err);
         if (err && err.message !== 'Session expired') {
             showToast(err.message || 'Failed to load data from server', true);
         }

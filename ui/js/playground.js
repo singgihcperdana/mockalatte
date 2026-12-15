@@ -465,6 +465,7 @@ export async function executePlaygroundTest() {
     } finally {
         sendBtn.disabled = false;
         sendBtn.textContent = 'Send Request';
+        resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 }
 
@@ -581,12 +582,9 @@ export function bindPlaygroundEvents({ renderAll }) {
         copyTextToClipboard(curlText)
             .then(() => {
                 btn.textContent = 'Copied!';
-                showToast('cURL command copied');
                 setTimeout(() => { btn.textContent = 'Copy cURL'; }, 1500);
             })
-            .catch(() => {
-                showToast('Unable to copy cURL', true);
-            });
+            .catch(() => {});
     });
 
     document.getElementById('playgroundResultBox').addEventListener('click', (e) => {
@@ -598,14 +596,11 @@ export function bindPlaygroundEvents({ renderAll }) {
             .then(() => {
                 copyBtn.textContent = 'Copied!';
                 copyBtn.classList.add('copied');
-                showToast('Copied to clipboard');
                 setTimeout(() => {
                     copyBtn.textContent = 'Copy';
                     copyBtn.classList.remove('copied');
                 }, 1800);
             })
-            .catch(() => {
-                showToast('Failed to copy to clipboard', true);
-            });
+            .catch(() => {});
     });
 }

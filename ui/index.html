@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mockalatte — API Mock Server Manager (UI Prototype)</title>
-    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="icon" type="image/x-icon" href="favicon.png">
     <link rel="stylesheet" href="./vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="./styles.css">
 </head>
@@ -93,13 +93,13 @@
                         <div class="d-flex align-items-center gap-2 flex-wrap">
                             <div id="wsBreadcrumb" class="small text-secondary hidden">
                                 <button type="button" id="breadcrumbProjectBtn" class="btn btn-link btn-sm p-0 fw-semibold text-decoration-none align-baseline" style="color: var(--brand-primary); font-size: 12.5px;">product</button>
-                                <span class="mx-1">/</span>
+                                <span id="breadcrumbSep" class="mx-1">/</span>
                                 <span id="breadcrumbMockLabel" class="fw-medium text-dark">Get Product List</span>
                             </div>
-                            <span id="detailProjectMockCount" class="port-badge hidden">0 Active Mocks</span>
                         </div>
 
                         <div class="d-flex align-items-center gap-2 ms-auto flex-wrap">
+                            <span id="detailProjectMockCount" class="port-badge hidden">0 Active Mocks</span>
                             <button type="button" id="wsHeaderNewMockBtn" class="btn btn-soft btn-sm py-1 px-2 hidden" style="font-size: 12px;">+ New Mock</button>
                         </div>
                     </div>
@@ -142,7 +142,6 @@
 
                                 <div id="adminProjectActions" class="d-flex align-items-center justify-content-between flex-wrap gap-2 border-top pt-3">
                                     <button type="submit" class="btn btn-primary">Save</button>
-                                    <button type="button" id="deleteProjectBtn" class="btn btn-outline-danger">Delete</button>
                                 </div>
                             </form>
                         </div>
@@ -248,7 +247,10 @@
                                                 </button>
                                             </li>
                                             <li class="nav-item">
-                                                <button type="button" class="nav-link active" data-editor-tab="body">Response Body</button>
+                                                <button type="button" class="nav-link active d-inline-flex align-items-center gap-1" data-editor-tab="body">
+                                                    <span>Response Body</span>
+                                                    <span id="respBodyActiveDot" class="rounded-circle hidden" style="width: 7px; height: 7px; background: var(--brand-primary); display: inline-block;" title="Response body configured"></span>
+                                                </button>
                                             </li>
                                             <li class="nav-item">
                                                 <button type="button" class="nav-link" data-editor-tab="headers">
@@ -349,6 +351,7 @@
                                                         <li><button type="button" class="dropdown-item" data-snippet="{{randomValue type='UUID'}}"><strong>Random UUID</strong><div class="text-secondary" style="font-size:11px;">{{randomValue type='UUID'}}</div></button></li>
                                                         <li><button type="button" class="dropdown-item" data-snippet="{{randomString min=5 max=12}}"><strong>Random String (min-max)</strong><div class="text-secondary" style="font-size:11px;">{{randomString min=5 max=12}}</div></button></li>
                                                         <li><button type="button" class="dropdown-item" data-snippet="{{randomInt lower=10 upper=999}}"><strong>Random Int (min-max)</strong><div class="text-secondary" style="font-size:11px;">{{randomInt lower=10 upper=999}}</div></button></li>
+                                                        <li><button type="button" class="dropdown-item" data-snippet="{{randomInt lower=1000 upper=999999}}.{{randomInt lower=10 upper=99}}"><strong>Random Decimal (BigDecimal)</strong><div class="text-secondary" style="font-size:11px;">{{randomInt ...}}.{{randomInt ...}}</div></button></li>
                                                         <li><button type="button" class="dropdown-item" data-snippet="{{randomDate min='2026-01-01 00:00:00' max='2026-12-31 23:59:59' format='yyyy-MM-dd HH:mm:ss'}}"><strong>Random Datetime (min-max)</strong><div class="text-secondary" style="font-size:11px;">{{randomDate min='...' max='...'}}</div></button></li>
                                                         <li><button type="button" class="dropdown-item" data-snippet="{{randomTime min='08:00:00' max='17:00:00' format='HH:mm:ss'}}"><strong>Random Time (min-max)</strong><div class="text-secondary" style="font-size:11px;">{{randomTime min='08:00:00' max='17:00:00'}}</div></button></li>
                                                         <li><hr class="dropdown-divider"></li>
@@ -377,6 +380,7 @@
                                                         <li><button type="button" class="dropdown-item" data-snippet="{{randomValue type='UUID'}}"><strong>Random UUID</strong><div class="text-secondary" style="font-size:11px;">{{randomValue type='UUID'}}</div></button></li>
                                                         <li><button type="button" class="dropdown-item" data-snippet="{{randomString min=5 max=12}}"><strong>Random String (min-max)</strong><div class="text-secondary" style="font-size:11px;">{{randomString min=5 max=12}}</div></button></li>
                                                         <li><button type="button" class="dropdown-item" data-snippet="{{randomInt lower=10 upper=999}}"><strong>Random Int (min-max)</strong><div class="text-secondary" style="font-size:11px;">{{randomInt lower=10 upper=999}}</div></button></li>
+                                                        <li><button type="button" class="dropdown-item" data-snippet="{{randomInt lower=1000 upper=999999}}.{{randomInt lower=10 upper=99}}"><strong>Random Decimal (BigDecimal)</strong><div class="text-secondary" style="font-size:11px;">{{randomInt ...}}.{{randomInt ...}}</div></button></li>
                                                         <li><button type="button" class="dropdown-item" data-snippet="{{randomDate min='2026-01-01 00:00:00' max='2026-12-31 23:59:59' format='yyyy-MM-dd HH:mm:ss'}}"><strong>Random Datetime (min-max)</strong><div class="text-secondary" style="font-size:11px;">{{randomDate min='...' max='...'}}</div></button></li>
                                                         <li><button type="button" class="dropdown-item" data-snippet="{{randomTime min='08:00:00' max='17:00:00' format='HH:mm:ss'}}"><strong>Random Time (min-max)</strong><div class="text-secondary" style="font-size:11px;">{{randomTime min='08:00:00' max='17:00:00'}}</div></button></li>
                                                         <li><hr class="dropdown-divider"></li>
@@ -391,11 +395,7 @@
                                 </div>
 
                                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 border-top pt-3">
-                                    <div class="d-flex align-items-center gap-2">
-                                        <button type="submit" class="btn btn-primary">Save</button>
-                                        <button type="button" id="duplicateMockBtn" class="btn btn-outline-secondary hidden">Duplicate</button>
-                                    </div>
-                                    <button type="button" id="deleteSingleMockBtn" class="btn btn-outline-danger">Delete</button>
+                                    <button type="submit" class="btn btn-primary">Save</button>
                                 </div>
                             </form>
                         </div>
@@ -487,7 +487,7 @@
                             <div class="row g-3">
                                 <div class="col-md-6">
                                     <label for="userNameInput" class="form-label">Username</label>
-                                    <input id="userNameInput" type="text" class="form-control" placeholder="e.g. singgih" required>
+                                    <input id="userNameInput" type="text" class="form-control" placeholder="e.g. john.doe" required>
                                 </div>
                                 <div class="col-md-6">
                                     <label for="userPasswordInput" class="form-label">Password</label>

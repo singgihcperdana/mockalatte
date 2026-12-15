@@ -198,3 +198,24 @@ export function slugifyProjectName(name) {
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '') || 'service';
 }
+
+export const HEADER_NAME_SUGGESTIONS = [
+    'Content-Type',
+    'Authorization',
+    'Accept',
+    'Cache-Control',
+    'X-Request-Id',
+    'X-Correlation-Id',
+    'X-Api-Key',
+    'Location'
+];
+
+export const CONTENT_TYPE_VALUE_SUGGESTIONS = [
+    'application/json',
+    'application/json; charset=utf-8',
+    'text/plain',
+    'text/plain; charset=utf-8',
+    'text/xml; charset=utf-8',
+    'application/xml',
+    'text/html; charset=utf-8'
+];
