@@ -19,23 +19,24 @@ Each project runs its own isolated WireMock server on a dedicated port (default 
 1. Click **+ New Project** in the left sidebar.
 2. Enter a **Project** name, **Port** (e.g., `9001`), optional **Description**, and keep **Active** checked.
 3. Click **Test Connection** to verify the port is available and not used by another project or OS process, then click **Create Project**.
-4. Select any project in the sidebar to edit its name, port, description, or toggle **Active** on/off.
+4. Select any project in the sidebar to edit its name, port, description, or toggle **Active** on/off, then click **Save**.
+5. Use the sidebar search box and status filter (`All`, `Active`, `Inactive`) to find projects or mocks, and use the three-dot (`⋮`) menu on a project row to **New Mock**, **Activate** / **Deactivate**, or **Delete** it.
 
 ![Project Detail](./.github/assets/tutorial/02-project-detail.png)
 
 ## 3. Create a Mock Endpoint
 
-1. Hover over a project in the left sidebar and click **+ Mock** (or click **+ New Mock** in the workspace header).
+1. Click **+ New Mock** in the workspace header (or open **New Mock** from a project's `⋮` menu in the left sidebar).
 2. Configure the request matching rules:
    - **Mock Name**: descriptive label (unique per project).
    - **Priority**: lower numbers match first (useful when you have a specific rule at priority `1` and a fallback rule at priority `2` or `10`).
-   - **HTTP Method**, **URL Match Type** (`Exact Path (urlPath)` or `Regex (urlPathPattern)`), and **Endpoint URL**.
-   - **Query Params**, **Request Headers** (including **+ Auth Preset** for Bearer or Basic Auth), and **Request Body** matchers.
+   - **HTTP Method**, **URL Match Type** (`Exact Path (urlPath)` or `Regex Path (urlPathPattern)`), and **Endpoint URL**.
+   - **Query Params**, **Request Headers** (including **+ Auth Preset** for Bearer, Basic Auth, or API Key), and **Request Body** matchers.
 3. Configure the response:
    - Set **HTTP Status** and optional **Fixed Delay (ms)**.
-   - Choose **Response Body** mode (**Static JSON**, **Plain Text / XML**, or **Dynamic Template**) and use **+ Insert Dynamic** for Handlebars expressions like `{{randomValue type='UUID'}}` or `{{now format='yyyy-MM-dd HH:mm:ss'}}`.
-   - Add custom **Response Headers** or inspect/edit the raw **Mapping JSON** (`{}`).
-4. Click **Save**. Changes sync to the project's live WireMock port immediately without restarting.
+   - Edit **Response Body** (the badge automatically shows **Static JSON** or **Dynamic Template**) and use **+ Insert Dynamic** for Handlebars expressions like `{{randomValue type='UUID'}}` or `{{now format='yyyy-MM-dd HH:mm:ss'}}`.
+   - Add custom **Response Headers** or click `{}` in the tab bar to view and copy the generated **Mapping JSON** modal.
+4. Click **Save**. Changes sync to the project's live WireMock port immediately without restarting. Use a mock's `⋮` menu in the sidebar to **Duplicate**, **Activate** / **Deactivate**, or **Delete** it.
 5. To clone an existing mock, open it and click **Duplicate** — this pre-fills a new mock form with ` (Copy)` and `Priority + 1` so you can adjust and click **Save**.
 
 ![Mock Endpoint Editor](./.github/assets/tutorial/03-mock-editor.png)
@@ -51,6 +52,7 @@ Both **Response Body** and **Response Headers** support dynamic Handlebars templ
 | Random UUID | `{{randomValue type='UUID'}}` | `550e8400-e29b-41d4-a716-446655440000` |
 | Random String (min-max) | `{{randomString min=5 max=12}}` | `aB9kQx2M` |
 | Random Int (min-max) | `{{randomInt lower=10 upper=999}}` | `427` |
+| Random Decimal (BigDecimal) | `{{randomInt lower=1000 upper=999999}}.{{randomInt lower=10 upper=99}}` | `482910.47` |
 | Random Datetime (min-max) | `{{randomDate min='2026-01-01 00:00:00' max='2026-12-31 23:59:59' format='yyyy-MM-dd HH:mm:ss'}}` | `2026-06-14 15:22:09` |
 | Random Time (min-max) | `{{randomTime min='08:00:00' max='17:00:00' format='HH:mm:ss'}}` | `11:45:12` |
 | Current Datetime (now) | `{{now format='yyyy-MM-dd HH:mm:ss'}}` | `2026-12-12 11:05:30` |
